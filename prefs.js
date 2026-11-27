@@ -1,0 +1,11 @@
+pref("extensions.zotero.bilingualReader.engine", "bing");
+pref("extensions.zotero.bilingualReader.executablePath", "");
+pref("extensions.zotero.bilingualReader.langIn", "en");
+pref("extensions.zotero.bilingualReader.langOut", "zh");
+pref("extensions.zotero.bilingualReader.autoOpenSplit", true);
+pref("extensions.zotero.bilingualReader.syncScroll", true);
+pref("extensions.zotero.bilingualReader.splitMode", "left-right");
+pref("extensions.zotero.bilingualReader.saveDualPdf", false);
+pref("extensions.zotero.bilingualReader.apiKey", "");
+pref("extensions.zotero.bilingualReader.apiBaseUrl", "https://api.deepseek.com/v1");
+pref("extensions.zotero.bilingualReader.apiModel", "deepseek-chat");

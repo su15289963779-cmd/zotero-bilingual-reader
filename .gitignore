@@ -1,0 +1,8 @@
+dist/
+__pycache__/
+*.pyc
+*.pyo
+*.xpi
+*.zip
+.DS_Store
+Thumbs.db

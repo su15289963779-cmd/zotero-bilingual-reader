@@ -1,0 +1,133 @@
+<linkset>
+  <html:link rel="localization" href="zotero-bilingual-reader.ftl" />
+</linkset>
+
+<html:style>
+  .zbt-pref-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 2px;
+  }
+  .zbt-pref-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0;
+  }
+  .zbt-pref-label {
+    width: 150px;
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+  .zbt-pref-input {
+    flex: 1;
+    min-width: 220px;
+    padding: 4px 8px;
+  }
+  .zbt-pref-hint {
+    color: var(--fill-secondary, #666);
+    font-size: 12px;
+    margin-left: 160px;
+  }
+  .zbt-pref-status {
+    margin-left: 8px;
+    font-size: 12px;
+  }
+</html:style>
+
+<vbox id="zotero-prefpane-bilingual-reader"
+      class="zbt-pref-wrap"
+      onload="Zotero.BilingualReader.onPrefsLoad(window)">
+  <groupbox>
+    <label><html:h2>翻译引擎设置</html:h2></label>
+    <vbox>
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-engine">默认翻译服务</html:label>
+        <html:select id="zbt-pref-engine" class="zbt-pref-input" preference="extensions.zotero.bilingualReader.engine">
+          <html:option value="bing">Bing 翻译（免费，免 API Key）</html:option>
+          <html:option value="google">Google 翻译（免费，免 API Key）</html:option>
+          <html:option value="siliconflowfree">SiliconFlow 免费版（免 API Key）</html:option>
+          <html:option value="deepseek">DeepSeek API（学术推荐）</html:option>
+          <html:option value="gemini">Google Gemini API</html:option>
+          <html:option value="openaicompatible">OpenAI 兼容接口（中转/自定义）</html:option>
+          <html:option value="openai">OpenAI 官方接口</html:option>
+          <html:option value="ollama">本地 Ollama 模型（完全离线）</html:option>
+        </html:select>
+      </html:div>
+
+      <html:div class="zbt-pref-row" id="zbt-row-apikey">
+        <html:label class="zbt-pref-label" for="zbt-pref-apikey">API Key</html:label>
+        <html:input id="zbt-pref-apikey" class="zbt-pref-input" type="password"
+                    placeholder="免费引擎留空即可；切换 DeepSeek/Gemini/OpenAI 时填写"
+                    preference="extensions.zotero.bilingualReader.apiKey" />
+      </html:div>
+
+      <html:div class="zbt-pref-row" id="zbt-row-baseurl">
+        <html:label class="zbt-pref-label" for="zbt-pref-baseurl">API Base URL / Host</html:label>
+        <html:input id="zbt-pref-baseurl" class="zbt-pref-input" type="text"
+                    placeholder="例如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434"
+                    preference="extensions.zotero.bilingualReader.apiBaseUrl" />
+      </html:div>
+
+      <html:div class="zbt-pref-row" id="zbt-row-model">
+        <html:label class="zbt-pref-label" for="zbt-pref-model">模型名称 (Model)</html:label>
+        <html:input id="zbt-pref-model" class="zbt-pref-input" type="text"
+                    placeholder="例如 deepseek-chat / gemini-2.5-flash / gpt-4o-mini"
+                    preference="extensions.zotero.bilingualReader.apiModel" />
+      </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-langin">源语言 → 目标语言</html:label>
+        <html:input id="zbt-pref-langin" style="width:80px;padding:4px 8px;" type="text"
+                    preference="extensions.zotero.bilingualReader.langIn" />
+        <html:span>→</html:span>
+        <html:input id="zbt-pref-langout" style="width:80px;padding:4px 8px;" type="text"
+                    preference="extensions.zotero.bilingualReader.langOut" />
+      </html:div>
+    </vbox>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>阅读与对照行为</html:h2></label>
+    <vbox>
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-splitmode">默认对照排版</html:label>
+        <html:select id="zbt-pref-splitmode" class="zbt-pref-input" preference="extensions.zotero.bilingualReader.splitMode">
+          <html:option value="left-right">左右分栏对照（左原文 / 右译文）</html:option>
+          <html:option value="top-bottom">上下分栏对照（上原文 / 下译文）</html:option>
+        </html:select>
+      </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:input id="zbt-pref-autoopen" type="checkbox" preference="extensions.zotero.bilingualReader.autoOpenSplit" />
+        <html:label for="zbt-pref-autoopen">打开已有中文译文的 PDF 时自动开启双语对照面板</html:label>
+      </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:input id="zbt-pref-sync" type="checkbox" preference="extensions.zotero.bilingualReader.syncScroll" />
+        <html:label for="zbt-pref-sync">默认开启左右/上下双向同步滚动</html:label>
+      </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:input id="zbt-pref-dual" type="checkbox" preference="extensions.zotero.bilingualReader.saveDualPdf" />
+        <html:label for="zbt-pref-dual">同时在条目下保存双语交替版 PDF（默认仅保存纯中文保留排版版）</html:label>
+      </html:div>
+    </vbox>
+  </groupbox>
+
+  <groupbox>
+    <label><html:h2>本地排版引擎 (pdf2zh_next / BabelDOC)</html:h2></label>
+    <vbox>
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-exe">可执行文件路径</html:label>
+        <html:input id="zbt-pref-exe" class="zbt-pref-input" type="text"
+                    preference="extensions.zotero.bilingualReader.executablePath" />
+        <html:button id="zbt-pref-test-btn" type="button">检测引擎</html:button>
+      </html:div>
+      <html:div class="zbt-pref-row">
+        <html:span id="zbt-pref-test-status" class="zbt-pref-status">提示：翻译时插件在后台静默调用此程序，无需手动打开命令行。</html:span>
+      </html:div>
+    </vbox>
+  </groupbox>
+</vbox>
