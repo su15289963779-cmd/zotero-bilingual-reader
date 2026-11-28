@@ -635,10 +635,10 @@ def main() -> int:
     parser.add_argument("--engine", default="bing")
     parser.add_argument("--lang-in", default="en")
     parser.add_argument("--lang-out", default="zh")
-    parser.add_argument("--api-key", default="")
-    parser.add_argument("--base-url", default="")
-    parser.add_argument("--model", default="")
-    parser.add_argument("--custom-prompt", default="")
+    parser.add_argument("--api-key", nargs="?", const="", default="")
+    parser.add_argument("--base-url", nargs="?", const="", default="")
+    parser.add_argument("--model", nargs="?", const="", default="")
+    parser.add_argument("--custom-prompt", nargs="?", const="", default="")
     parser.add_argument("--qps", type=int, default=4)
     args = parser.parse_args()
 
@@ -654,7 +654,7 @@ def main() -> int:
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": "1.1.0",
+        "version": "1.1.1",
         "engine": args.engine,
         "pageCount": page_count,
         "stitchedCount": stitched_count,

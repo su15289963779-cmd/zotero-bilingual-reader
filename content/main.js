@@ -150,7 +150,7 @@
   async function ensureReflowHelperScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.1.0.py");
+    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.1.1.py");
     const url = state.rootURI + "content/reflow_helper.py";
     let src = "";
     try {
@@ -590,31 +590,29 @@
 
     try {
       onProgress?.(6, `正在提取段落并合并跨栏/跨页断句 (${ENGINE_LABELS[engine] || engine})...`);
+      const cliArgs = [
+        helperPath,
+        "--input",
+        inputPath,
+        "--output",
+        tempOutJson,
+        "--engine",
+        engine,
+        "--lang-in",
+        langIn,
+        "--lang-out",
+        langOut,
+        "--qps",
+        String(qps),
+      ];
+      if (apiKey) cliArgs.push("--api-key", apiKey);
+      if (baseUrl) cliArgs.push("--base-url", baseUrl);
+      if (model) cliArgs.push("--model", model);
+      if (customPrompt) cliArgs.push("--custom-prompt", customPrompt);
+
       const proc = await Subprocess.call({
         command: pyPath,
-        arguments: [
-          helperPath,
-          "--input",
-          inputPath,
-          "--output",
-          tempOutJson,
-          "--engine",
-          engine,
-          "--lang-in",
-          langIn,
-          "--lang-out",
-          langOut,
-          "--api-key",
-          apiKey,
-          "--base-url",
-          baseUrl,
-          "--model",
-          model,
-          "--custom-prompt",
-          customPrompt,
-          "--qps",
-          String(qps),
-        ],
+        arguments: cliArgs,
         stderr: "stdout",
         environmentAppend: true,
         environment: {
