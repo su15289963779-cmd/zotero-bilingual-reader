@@ -1,27 +1,89 @@
 #!/usr/bin/env python3
-"""Wrapper entrypoint for pdf2zh_next that disables Ollama thinking mode
-by default and strips stray <think> tags for faster academic PDF translation.
+"""Wrapper entrypoint for pdf2zh_next that hardens local/LAN Ollama calls:
+- bypasses system/Clash proxies for private/LAN hosts (trust_env=False)
+- sets a sane HTTP timeout so single requests cannot hang indefinitely
+- clones options per call, caps num_predict, boosts num_ctx & repeat_penalty
+- disables thinking mode (think=False) and strips stray <think> tags
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import sys
+from urllib.parse import urlparse
+
+
+def _is_private_or_local_host(host: str | None) -> bool:
+    if not host:
+        return True
+    parsed = urlparse(host if "://" in host else f"http://{host}")
+    hostname = (parsed.hostname or "").strip().lower()
+    if not hostname or hostname in ("localhost", "::1"):
+        return True
+    if hostname.endswith(".local"):
+        return True
+    try:
+        ip = ipaddress.ip_address(hostname)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        return False
+
+
+def _calc_prompt_chars(messages) -> int:
+    total = 0
+    if not messages:
+        return 0
+    for m in messages:
+        if isinstance(m, dict):
+            total += len(str(m.get("content", "")))
+        else:
+            total += len(str(getattr(m, "content", "")))
+    return total
+
+
+_PATCHED = False
 
 
 def _patch_ollama_and_cot() -> None:
+    global _PATCHED
+    if _PATCHED:
+        return
+    _PATCHED = True
+
     try:
+        import httpx  # type: ignore
         import ollama  # type: ignore
 
+        orig_init = ollama.Client.__init__
         orig_chat = ollama.Client.chat
 
+        def _safe_init(self, host: str | None = None, **kwargs):
+            kwargs.setdefault("timeout", 90.0)
+            if _is_private_or_local_host(host):
+                kwargs.setdefault("trust_env", False)
+            return orig_init(self, host=host, **kwargs)
+
         def _fast_chat(self, *args, **kwargs):
+            opts = dict(kwargs.get("options") or {})
+            msgs = kwargs.get("messages")
+            if msgs is None and len(args) > 1:
+                msgs = args[1]
+            prompt_chars = _calc_prompt_chars(msgs)
+            opts["num_predict"] = min(max(512, int(prompt_chars * 1.8)), 2048)
+            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 4096)
+            opts["repeat_penalty"] = max(float(opts.get("repeat_penalty") or 0), 1.15)
+            if opts.get("temperature") in (None, 0, 0.0):
+                opts["temperature"] = 0.15
+            kwargs["options"] = opts
+
             added_think = False
             if kwargs.get("think") is None:
                 kwargs["think"] = False
                 added_think = True
             if kwargs.get("keep_alive") is None:
                 kwargs["keep_alive"] = "30m"
+
             try:
                 return orig_chat(self, *args, **kwargs)
             except ollama.ResponseError as exc:
@@ -29,7 +91,14 @@ def _patch_ollama_and_cot() -> None:
                     kwargs.pop("think", None)
                     return orig_chat(self, *args, **kwargs)
                 raise
+            except httpx.TimeoutException:
+                retry_opts = dict(opts)
+                retry_opts["repeat_penalty"] = 1.25
+                retry_opts["num_predict"] = min(retry_opts["num_predict"], 1024)
+                kwargs["options"] = retry_opts
+                return orig_chat(self, *args, **kwargs)
 
+        ollama.Client.__init__ = _safe_init
         ollama.Client.chat = _fast_chat
     except ImportError:
         pass
@@ -47,8 +116,9 @@ def _patch_ollama_and_cot() -> None:
         pass
 
 
+_patch_ollama_and_cot()
+
 if __name__ == "__main__":
-    _patch_ollama_and_cot()
     from pdf2zh_next.main import cli
 
     sys.exit(cli())

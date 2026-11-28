@@ -137,7 +137,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.0.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.1.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -259,7 +259,7 @@
         isLlm = true;
         break;
       case "ollama":
-        args.push("--ollama");
+        args.push("--ollama", "--no-auto-extract-glossary");
         if (baseUrl) args.push("--ollama-host", baseUrl);
         if (model) args.push("--ollama-model", model);
         isLlm = true;
@@ -386,6 +386,8 @@
           TTY_COMPATIBLE: "1",
           FORCE_COLOR: "1",
           COLUMNS: "200",
+          NO_PROXY: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12",
+          no_proxy: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12",
         },
       });
 
