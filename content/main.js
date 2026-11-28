@@ -150,7 +150,7 @@
   async function ensureReflowHelperScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.1.py");
+    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.2.py");
     const url = state.rootURI + "content/reflow_helper.py";
     let src = "";
     try {
@@ -554,12 +554,7 @@
     return promise;
   }
 
-  async function runReflowTranslation(
-    sourceItem,
-    onProgress,
-    onSkeleton = null,
-    onPatch = null
-  ) {
+  async function runReflowTranslation(sourceItem, onProgress) {
     const inputPath = await sourceItem.getFilePathAsync();
     if (!inputPath || !(await IOUtils.exists(inputPath))) {
       throw new Error("无法找到原 PDF 本地文件，请确认附件已下载到本地。");
@@ -632,28 +627,9 @@
       let stdoutBuf = "";
       let chunk;
 
-      const handleLine = async (rawLine) => {
+      const handleLine = (rawLine) => {
         const line = rawLine.trim();
         if (!line) return;
-        if (line.startsWith("READY ")) {
-          const readyPath = line.slice(6).trim() || tempOutJson;
-          try {
-            if (await IOUtils.exists(readyPath)) {
-              const skel = JSON.parse(await IOUtils.readUTF8(readyPath));
-              onSkeleton?.(skel);
-            }
-          } catch {}
-          return;
-        }
-        if (line.startsWith("PATCH ")) {
-          try {
-            const payload = JSON.parse(line.slice(6));
-            if (Array.isArray(payload?.items) && payload.items.length) {
-              onPatch?.(payload.items);
-            }
-          } catch {}
-          return;
-        }
         const m = line.match(/^PROGRESS\s+(\d{1,3})\s+(.+)$/);
         if (m) {
           const pct = Math.max(lastPct, Math.min(99, parseInt(m[1], 10)));
@@ -668,11 +644,11 @@
         const lines = stdoutBuf.split(/\r?\n/);
         stdoutBuf = lines.pop() || "";
         for (const ln of lines) {
-          await handleLine(ln);
+          handleLine(ln);
         }
       }
       if (stdoutBuf.trim()) {
-        await handleLine(stdoutBuf);
+        handleLine(stdoutBuf);
       }
 
       const { exitCode } = await proc.wait();
@@ -695,53 +671,25 @@
     }
   }
 
-  function translateReflowShared(sourceItem, forceRetranslate = false, callbacks = {}) {
+  function translateReflowShared(sourceItem, forceRetranslate = false, onProgress = null) {
     if (!sourceItem || !sourceItem.isAttachment()) {
       return Promise.reject(new Error("请选择有效的 PDF 附件。"));
     }
 
-    const cbObj = typeof callbacks === "function" ? { onProgress: callbacks } : callbacks || {};
     const key = sourceItem.id;
+    const listeners = new Set();
+    if (onProgress) listeners.add(onProgress);
 
     if (state.reflowInFlight.has(key)) {
       const existingEntry = state.reflowInFlight.get(key);
-      existingEntry.listeners.add(cbObj);
-      if (existingEntry.skeletonData) {
-        try {
-          cbObj.onSkeleton?.(existingEntry.skeletonData);
-        } catch {}
-      }
+      if (onProgress) existingEntry.listeners.add(onProgress);
       return existingEntry.promise;
     }
 
-    const listeners = new Set([cbObj]);
-    const entry = { promise: null, listeners, skeletonData: null };
-
-    const notifyProgress = (pct, text) => {
-      for (const l of listeners) {
+    const notify = (pct, text) => {
+      for (const fn of listeners) {
         try {
-          l.onProgress?.(pct, text);
-        } catch {}
-      }
-    };
-    const notifySkeleton = (skel) => {
-      entry.skeletonData = skel;
-      for (const l of listeners) {
-        try {
-          l.onSkeleton?.(skel);
-        } catch {}
-      }
-    };
-    const notifyPatch = (items) => {
-      if (entry.skeletonData?.paragraphs) {
-        for (const [id, zh] of items) {
-          const target = entry.skeletonData.paragraphs[id];
-          if (target) target.zh = zh;
-        }
-      }
-      for (const l of listeners) {
-        try {
-          l.onPatch?.(items);
+          fn(pct, text);
         } catch {}
       }
     };
@@ -756,11 +704,10 @@
           } catch {}
         }
       }
-      return await runReflowTranslation(sourceItem, notifyProgress, notifySkeleton, notifyPatch);
+      return await runReflowTranslation(sourceItem, notify);
     })();
 
-    entry.promise = promise;
-    state.reflowInFlight.set(key, entry);
+    state.reflowInFlight.set(key, { promise, listeners });
     promise.finally(() => {
       state.reflowInFlight.delete(key);
     });
@@ -1152,41 +1099,6 @@
       .zbt-reflow-card.zbt-en-visible .zbt-reflow-en {
         display: block;
       }
-      .zbt-reflow-livebar {
-        position: sticky;
-        top: 0;
-        z-index: 6;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 12px;
-        margin-bottom: 12px;
-        border-radius: 8px;
-        background: rgba(26, 115, 232, 0.14);
-        border: 1px solid rgba(26, 115, 232, 0.35);
-        color: var(--fill-primary, #1f2328);
-        font-size: 12px;
-        backdrop-filter: blur(6px);
-      }
-      .zbt-reflow-livebar.hidden {
-        display: none;
-      }
-      .zbt-live-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #1a73e8;
-        animation: zbt-pulse 1.1s ease-in-out infinite;
-      }
-      @keyframes zbt-pulse {
-        0%, 100% { opacity: 0.35; transform: scale(0.9); }
-        50% { opacity: 1; transform: scale(1.15); }
-      }
-      .zbt-reflow-zh.zbt-pending {
-        color: var(--fill-secondary, #6b7280);
-        font-style: italic;
-        opacity: 0.72;
-      }
       #split-view.zbt-resizing iframe {
         pointer-events: none !important;
       }
@@ -1218,8 +1130,6 @@
       reflowData: null,
       loadedReflowKey: null,
       reflowScale: 1.0,
-      reflowZhEls: new Map(),
-      reflowLiveBar: null,
       iframe: null,
       reflowView: null,
       suppressLeftUntil: 0,
@@ -1770,22 +1680,11 @@
         this.updateRightReadout();
       },
 
-      renderReflowData(data, engineLabel, isStreaming = false) {
+      renderReflowData(data, engineLabel) {
         const view = this.reflowView;
         if (!view) return;
         view.textContent = "";
-        this.reflowZhEls = new Map();
         view.style.setProperty("--zbt-reflow-scale", String(this.reflowScale));
-
-        const liveBar = this.doc.createElement("div");
-        liveBar.className = isStreaming ? "zbt-reflow-livebar" : "zbt-reflow-livebar hidden";
-        const liveDot = this.doc.createElement("span");
-        liveDot.className = "zbt-live-dot";
-        const liveText = this.doc.createElement("span");
-        liveText.textContent = "已解析全文结构，正在边翻边看...";
-        liveBar.append(liveDot, liveText);
-        this.reflowLiveBar = { bar: liveBar, text: liveText };
-        view.appendChild(liveBar);
 
         const summary = this.doc.createElement("div");
         summary.className = "zbt-reflow-summary";
@@ -1813,7 +1712,6 @@
           const kind = p.kind || "body";
           card.className = `zbt-reflow-card zbt-reflow-card-${kind}`;
           card.dataset.page = String(pStart);
-          card.dataset.paraId = String(p.id);
 
           const meta = this.doc.createElement("div");
           meta.className = "zbt-reflow-meta";
@@ -1846,10 +1744,8 @@
           meta.appendChild(toggleEn);
 
           const zhEl = this.doc.createElement("div");
-          const hasZh = Boolean(p.zh && p.zh.trim());
-          zhEl.className = hasZh ? "zbt-reflow-zh" : "zbt-reflow-zh zbt-pending";
-          zhEl.textContent = hasZh ? p.zh : "正在翻译本段...";
-          this.reflowZhEls.set(p.id, zhEl);
+          zhEl.className = "zbt-reflow-zh";
+          zhEl.textContent = p.zh || "";
 
           const enEl = this.doc.createElement("div");
           enEl.className = "zbt-reflow-en";
@@ -1862,32 +1758,6 @@
         this.reflowData = data;
         this.hideOverlayStatus();
         this.updateRightReadout();
-      },
-
-      applyReflowPatch(items) {
-        if (!Array.isArray(items) || !this.reflowZhEls) return;
-        for (const [id, zh] of items) {
-          if (this.reflowData?.paragraphs?.[id]) {
-            this.reflowData.paragraphs[id].zh = zh;
-          }
-          const zhEl = this.reflowZhEls.get(id);
-          if (zhEl) {
-            zhEl.textContent = zh || "";
-            zhEl.classList.remove("zbt-pending");
-          }
-        }
-      },
-
-      updateReflowLiveBar(pct, msg, done = false) {
-        if (!this.reflowLiveBar) return;
-        const { bar, text } = this.reflowLiveBar;
-        if (done) {
-          bar.classList.add("hidden");
-          return;
-        }
-        bar.classList.remove("hidden");
-        const pctPart = pct !== null && pct !== undefined ? `${pct}% · ` : "";
-        text.textContent = `${pctPart}${msg || "正在流式生成后续译文..."}`;
       },
 
       async openAndTranslate(forceRetranslate = false) {
@@ -1917,62 +1787,38 @@
               return;
             }
             const cacheExists = !forceRetranslate && (await hasCachedReflow(sourceItem));
-            let skeletonShown = false;
             if (!cacheExists) {
               this.updateButtonLabel("翻译中...");
               this.setOverlayStatus(
-                `正在准备连贯译文 (${engineLabel})`,
-                "正在解析双栏顺序并合并跨栏/跨页断句，马上开始边翻边看...",
+                `正在生成连贯译文 (${engineLabel})`,
+                "正在识别双栏顺序、合并跨栏/跨页断句并翻译，完成后将整篇呈现...",
                 true
               );
             }
-            const syncToCurrentLeft = () => {
-              const pWin = getPrimaryIframeWindow(this.reader, this.doc);
-              const pContainer = pWin?.document?.getElementById("viewerContainer");
-              const pPages = getPdfApp(pWin)?.pdfViewer?._pages || [];
-              if (pContainer && pPages.length && this.syncScroll) {
-                const anchor = this.computeAnchor(pContainer, pPages);
-                this.scrollRightTo(anchor.pageIndex, anchor.fraction);
-              }
-            };
             const data = await translateReflowShared(
               sourceItem,
               forceRetranslate,
-              {
-                onProgress: (pct, msg) => {
-                  const label = pct !== null ? `翻译中 ${pct}%` : "翻译中...";
-                  this.updateButtonLabel(label);
-                  if (skeletonShown) {
-                    this.updateReflowLiveBar(pct, msg, false);
-                  } else {
-                    this.setOverlayStatus(
-                      pct !== null ? `正在生成连贯译文 (${pct}%)` : "正在生成连贯译文...",
-                      msg || "正在智能衔接跨页长句...",
-                      true
-                    );
-                  }
-                },
-                onSkeleton: (skel) => {
-                  skeletonShown = true;
-                  this.renderReflowData(skel, engineLabel, true);
-                  this.loadedReflowKey = sourceItem.key;
-                  syncToCurrentLeft();
-                },
-                onPatch: (items) => {
-                  this.applyReflowPatch(items);
-                },
+              (pct, msg) => {
+                const label = pct !== null ? `翻译中 ${pct}%` : "翻译中...";
+                this.updateButtonLabel(label);
+                this.setOverlayStatus(
+                  pct !== null ? `正在生成连贯译文 (${pct}%)` : "正在生成连贯译文...",
+                  msg || "正在智能衔接跨页长句...",
+                  true
+                );
               }
             );
-            if (!skeletonShown) {
-              this.renderReflowData(data, engineLabel, false);
-              syncToCurrentLeft();
-            } else {
-              this.reflowData = data;
-              this.applyReflowPatch((data.paragraphs || []).map((p) => [p.id, p.zh]));
-              this.updateReflowLiveBar(100, "完成", true);
-            }
+            this.renderReflowData(data, engineLabel);
             this.loadedReflowKey = sourceItem.key;
             this.updateButtonLabel(null);
+
+            const pWin = getPrimaryIframeWindow(this.reader, this.doc);
+            const pContainer = pWin?.document?.getElementById("viewerContainer");
+            const pPages = getPdfApp(pWin)?.pdfViewer?._pages || [];
+            if (pContainer && pPages.length && this.syncScroll) {
+              const anchor = this.computeAnchor(pContainer, pPages);
+              this.scrollRightTo(anchor.pageIndex, anchor.fraction);
+            }
             return;
           }
 

@@ -575,15 +575,6 @@ def should_skip_translation(p: dict, in_references: bool) -> bool:
     return False
 
 
-def emit_patch(updates: list[tuple[int, str]]) -> None:
-    if not updates:
-        return
-    print(
-        "PATCH " + json.dumps({"items": [[i, z] for i, z in updates]}, ensure_ascii=True),
-        flush=True,
-    )
-
-
 def build_llm_batches(
     paragraphs: list[dict], target_indices: list[int], max_paras: int = 5, max_chars: int = 1400
 ) -> list[list[tuple[int, str]]]:
@@ -606,30 +597,10 @@ def build_llm_batches(
 def translate_paragraphs(
     paragraphs: list[dict],
     args: argparse.Namespace,
-    out_path: Path | None = None,
-    page_count: int = 0,
-    stitched_count: int = 0,
 ) -> list[dict]:
     engine = (args.engine or "bing").strip().lower()
     total = len(paragraphs)
     if total == 0:
-        if out_path is not None:
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(
-                json.dumps(
-                    {
-                        "version": "1.2.1",
-                        "engine": args.engine,
-                        "pageCount": page_count,
-                        "stitchedCount": stitched_count,
-                        "paragraphs": paragraphs,
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-            print(f"READY {out_path}", flush=True)
         return paragraphs
 
     # Pre-mark items that should stay verbatim (equations, bibliography entries, pure URLs)
@@ -643,24 +614,6 @@ def translate_paragraphs(
         skip = should_skip_translation(p, in_references)
         skip_flags.append(skip)
         p["zh"] = p["en"] if skip else ""
-
-    if out_path is not None:
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(
-            json.dumps(
-                {
-                    "version": "1.2.1",
-                    "engine": args.engine,
-                    "pageCount": page_count,
-                    "stitchedCount": stitched_count,
-                    "paragraphs": paragraphs,
-                },
-                ensure_ascii=False,
-                indent=2,
-            ),
-            encoding="utf-8",
-        )
-        print(f"READY {out_path}", flush=True)
 
     target_indices = [i for i, skip in enumerate(skip_flags) if not skip]
     target_total = len(target_indices)
@@ -696,10 +649,9 @@ def translate_paragraphs(
                 results = fut.result()
                 for idx, zh in results:
                     paragraphs[idx]["zh"] = zh
-                emit_patch(results)
                 done += len(results)
                 pct = 25 + int((done / target_total) * 72)
-                emit_progress(pct, f"边翻边看进行中 ({done}/{target_total})...")
+                emit_progress(pct, f"正在翻译连贯段落 ({done}/{target_total})...")
     else:
         emit_progress(22, f"已完成跨页拼句（共 {target_total} 段待译），正在初始化 {engine} 翻译...")
         max_len = 850 if engine == "bing" else (3600 if engine == "google" else 2800)
@@ -766,10 +718,9 @@ def translate_paragraphs(
                 except Exception as exc:
                     zh = f"[该段翻译失败: {exc}]"
                     paragraphs[idx]["zh"] = zh
-                emit_patch([(idx, zh)])
                 done += 1
                 pct = 25 + int((done / target_total) * 72)
-                emit_progress(pct, f"边翻边看进行中 ({done}/{target_total})...")
+                emit_progress(pct, f"正在翻译连贯段落 ({done}/{target_total})...")
 
     return paragraphs
 
@@ -795,18 +746,12 @@ def main() -> int:
     emit_progress(10, "正在解析双栏版式并合并跨栏/跨页断句...")
     page_count, paragraphs, stitched_count = extract_and_stitch(pdf_path)
 
-    out_path = Path(args.output)
-    translate_paragraphs(
-        paragraphs,
-        args,
-        out_path=out_path,
-        page_count=page_count,
-        stitched_count=stitched_count,
-    )
+    translate_paragraphs(paragraphs, args)
 
+    out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": "1.2.1",
+        "version": "1.2.2",
         "engine": args.engine,
         "pageCount": page_count,
         "stitchedCount": stitched_count,
