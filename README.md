@@ -4,23 +4,21 @@
 [![Zotero](https://img.shields.io/badge/Zotero-7%20~%2010-red.svg)](https://www.zotero.org/)
 [![Release](https://img.shields.io/github/v/release/su15289963779-cmd/zotero-bilingual-reader)](https://github.com/su15289963779-cmd/zotero-bilingual-reader/releases)
 
-在 **Zotero** 原生 PDF 阅读器内实现「左英文原文 + 右中文译文」分屏对照阅读的免费开源插件，支持 **「连贯译文（智能合并跨栏/跨页断句）」** 与 **「原版式保留 PDF」** 双模式切换，底层由 [PyMuPDF](https://github.com/pymupdf/PyMuPDF) 与 [pdf2zh_next](https://github.com/PDFMathTranslate/PDFMathTranslate-next) / [BabelDOC](https://github.com/funstory-ai/BabelDOC) 驱动。
+在 **Zotero** 原生 PDF 阅读器内实现「左英文原文 PDF + 右中文译文 PDF」分屏对照阅读的免费开源插件，底层由 [pdf2zh_next](https://github.com/PDFMathTranslate/PDFMathTranslate-next) / [BabelDOC](https://github.com/funstory-ai/BabelDOC) 驱动，1:1 保留原始双栏、数学公式、表格与插图排版，并通过全文术语自动提取与跨栏/跨页语义连贯提示词提升长句衔接质量。
 
 ## 核心特性
 
-- **双模式一键切换**：
-  - **连贯译文模式（默认推荐）**：自动还原双栏阅读顺序，跳过页眉/页脚并将**跨栏、跨页被劈断的英文长句自动合并成完整句子后再整段翻译**（标注 `跨页连贯 P1→P2`），并支持 **多段批量合并请求** 加速全篇生成。
-  - **原版式 PDF 模式**：调用 `BabelDOC` 1:1 保留原始双栏、数学公式、表格与插图排版。
-- **零成本复用划词翻译接口**：在 Zotero 设置中支持 **「一键导入 Translate for Zotero 接口」**，可零成本直接复用您在划词翻译中已配置的免费/自定义大模型接口；也可直接使用 `Bing / Google / SiliconFlow` 免费引擎或本地 `Ollama`。
-- **原生生态零冲突**：保留 Zotero 原生左侧阅读器，划词翻译（如 Translate for Zotero）、高亮与批注笔记继续正常使用。
-- **双向同步滚动**：左右（或上下）视图在两种模式下均按页码与位置实时双向联动，支持拖拽分屏比例、缩放/字号调节与独立标签页打开。
-- **纯静默后台调用**：直接通过 Zotero 子进程静默运行，无需额外启动命令行黑框或本地服务器。
+- **完整保留原版式 PDF**：1:1 保留原始双栏、数学公式、图表与参考文献排版，生成独立且干净的整篇中文 PDF 附件并挂在原条目下。
+- **全文连贯与术语一致**：自动提取整篇论文术语表（Auto Glossary），并通过优化的学术翻译提示词衔接跨栏、跨页尚未结束的长句，避免前后割裂。
+- **大模型与本地 Ollama 加速**：内置 [`content/pdf_runner.py`](content/pdf_runner.py)，调用 Ollama（如 `qwen3.5` / `qwen3`）时自动关闭思考模式 (`think=False`)、保持模型常驻并启用多路并发，大幅缩短整篇翻译耗时。
+- **零成本复用划词翻译接口**：在 Zotero 设置中支持 **「一键导入 Translate for Zotero 接口」**，可零成本直接复用您在划词翻译中已配置的免费/自定义大模型接口；也可直接使用 `Bing / Google / SiliconFlow` 免费引擎或局域网/本地 `Ollama`。
+- **原生生态零冲突**：保留 Zotero 原生左侧阅读器，划词翻译、高亮与批注笔记继续正常使用；双语对照面板支持**双向同步滚动**、拖拽分屏比例、左右/上下排版切换与独立标签页打开。
 
 ---
 
 ## 快速安装（两步即可）
 
-### 第 1 步：安装本地翻译与排版引擎 (`pdf2zh_next`)
+### 第 1 步：安装本地排版翻译引擎 (`pdf2zh_next`)
 
 - **Windows**：
   下载并双击运行仓库中的 [`scripts/install-engine.bat`](scripts/install-engine.bat)（自动安装 `uv`、`Python 3.12` 与 `pdf2zh_next`），或在 PowerShell 中依次运行：
@@ -46,20 +44,19 @@
 
 ## 使用说明
 
-1. 在 Zotero 中打开任意一篇英文 PDF，点击阅读器工具栏右侧的 **「双语对照」** 按钮即可开启分屏。
-2. 右侧工具栏顶部可随时切换 **「连贯译文」**（不断句、高可读性）或 **「原版式」**（保留原 PDF 公式表格），并支持调整字号/缩放、显示或隐藏每段英文原文。
-3. 如已在 `Translate for Zotero` 中配置好大模型翻译服务，推荐进入 **Zotero 设置 → 双语对照阅读器**，点击 **「一键导入 Translate for Zotero 接口」**，然后回到论文点击 **「重译」**，即可免费获得高质量学术连贯译文。
+1. 在 Zotero 中打开任意一篇英文 PDF，点击阅读器工具栏右侧的 **「双语对照」** 按钮，等待进度完成后即可在右侧查看整篇中文排版 PDF 并双向同步滚动。
+2. 如已在 `Translate for Zotero` 中配置好大模型翻译服务，推荐进入 **Zotero 设置 → 双语对照阅读器**，点击 **「一键导入 Translate for Zotero 接口」**，然后回到论文点击 **「重译」**，即可免费获得高质量学术整篇译文。
 
 ### 支持的翻译引擎（Zotero 设置 → 双语对照阅读器）
 
 | 引擎 | 类型 | 说明 |
 | --- | --- | --- |
 | **一键导入 Translate for Zotero** | 复用已有免费/自定义大模型 | 1 秒同步 `customGPT3` 接口与模型，零重复配置 |
-| **Bing 免费**（默认） | 免费无需配置 | 速度快、稳定，连贯模式下可自动处理长句分段 |
+| **Bing 免费**（默认） | 免费无需配置 | 速度快、稳定，开箱即用 |
 | **Google 免费** | 免费无需配置 | 适合有稳定网络环境的用户 |
 | **SiliconFlow 免费** | 免费无需配置 | 免费公共代理，高峰期可能触发 429 限流排队 |
-| **DeepSeek / Gemini / OpenAI / 兼容接口** | 自填 API Key | 学术长难句与术语翻译质量最佳 |
-| **Ollama 本地模型** | 本地离线 | 隐私保护，插件自动关闭思考模式提速（8 GB 显卡推荐 `qwen3.5:4b`） |
+| **DeepSeek / Gemini / OpenAI / 兼容接口** | 自填 API Key | 学术长难句与跨栏连贯性最佳 |
+| **Ollama 本地 / 局域网模型** | 离线可控 | 插件自动关闭思考模式 (`think=False`) 提速 |
 
 ---
 
@@ -68,7 +65,7 @@
 ```bash
 node --check bootstrap.js
 node --check content/main.js
-python -m py_compile content/reflow_helper.py
+python -m py_compile content/pdf_runner.py
 python build.py
 ```
 
@@ -78,7 +75,6 @@ python build.py
 
 - [PDFMathTranslate-next (pdf2zh_next)](https://github.com/PDFMathTranslate/PDFMathTranslate-next)
 - [BabelDOC](https://github.com/funstory-ai/BabelDOC)
-- [PyMuPDF](https://github.com/pymupdf/PyMuPDF)
 
 ## License
 

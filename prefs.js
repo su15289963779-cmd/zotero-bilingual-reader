@@ -2,7 +2,6 @@ pref("extensions.zotero.bilingualReader.engine", "bing");
 pref("extensions.zotero.bilingualReader.executablePath", "");
 pref("extensions.zotero.bilingualReader.langIn", "en");
 pref("extensions.zotero.bilingualReader.langOut", "zh");
-pref("extensions.zotero.bilingualReader.viewMode", "reflow");
 pref("extensions.zotero.bilingualReader.autoOpenSplit", true);
 pref("extensions.zotero.bilingualReader.syncScroll", true);
 pref("extensions.zotero.bilingualReader.splitMode", "left-right");
