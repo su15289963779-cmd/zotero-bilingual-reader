@@ -450,7 +450,7 @@ class OpenAICompatRunner:
         last_err: Exception | None = None
         for attempt in range(4):
             try:
-                with httpx.Client(timeout=75.0) as client:
+                with httpx.Client(timeout=90.0) as client:
                     resp = client.post(self.endpoint, json=payload, headers=headers)
                     if resp.status_code == 429 or resp.status_code >= 500:
                         time.sleep(min(20, 2 * (2**attempt)))
@@ -464,6 +464,41 @@ class OpenAICompatRunner:
                 last_err = exc
                 time.sleep(min(15, 1.5 * (2**attempt)))
         raise RuntimeError(f"翻译接口请求失败：{last_err}")
+
+    def translate_batch(
+        self, items: list[tuple[int, str]], context_tail: str = ""
+    ) -> list[tuple[int, str]]:
+        if len(items) == 1:
+            idx, txt = items[0]
+            return [(idx, self.translate(txt, context_tail))]
+
+        numbered = "\n\n".join(
+            f"[P{k + 1}] {txt}" for k, (_, txt) in enumerate(items)
+        )
+        prefix = (
+            "请按顺序逐段将以下带编号的学术段落翻译为自然连贯的中文。"
+            "严格在每段译文开头保留原编号标记 [P1]、[P2]...（不可省略、合并或改动编号），仅输出译文。\n\n"
+        )
+        if context_tail:
+            prefix += f"【上文末尾语境（仅供参考，勿重复翻译）】\n{context_tail}\n\n"
+
+        raw = self.translate(prefix + numbered, "")
+        parsed: dict[int, str] = {}
+        for m in re.finditer(
+            r"(?:^|\n)\s*\[P(\d+)\]\s*(.*?)(?=(?:\n\s*\[P\d+\]\s*)|\Z)",
+            raw,
+            re.S,
+        ):
+            parsed[int(m.group(1))] = m.group(2).strip()
+
+        results: list[tuple[int, str]] = []
+        for k, (idx, txt) in enumerate(items):
+            zh = parsed.get(k + 1, "").strip()
+            if not zh:
+                prev_ctx = items[k - 1][1][-180:] if k > 0 else context_tail
+                zh = self.translate(txt, prev_ctx)
+            results.append((idx, zh))
+        return results
 
 
 def create_pdf2zh_free_translator(engine: str, lang_in: str, lang_out: str, qps: int):
@@ -502,13 +537,61 @@ def should_skip_translation(p: dict, in_references: bool) -> bool:
     return False
 
 
+def emit_patch(updates: list[tuple[int, str]]) -> None:
+    if not updates:
+        return
+    print(
+        "PATCH " + json.dumps({"items": [[i, z] for i, z in updates]}, ensure_ascii=True),
+        flush=True,
+    )
+
+
+def build_llm_batches(
+    paragraphs: list[dict], target_indices: list[int], max_paras: int = 5, max_chars: int = 1400
+) -> list[list[tuple[int, str]]]:
+    batches: list[list[tuple[int, str]]] = []
+    cur: list[tuple[int, str]] = []
+    cur_chars = 0
+    for idx in target_indices:
+        txt = paragraphs[idx]["en"]
+        if cur and (len(cur) >= max_paras or (cur_chars + len(txt) > max_chars)):
+            batches.append(cur)
+            cur = []
+            cur_chars = 0
+        cur.append((idx, txt))
+        cur_chars += len(txt)
+    if cur:
+        batches.append(cur)
+    return batches
+
+
 def translate_paragraphs(
     paragraphs: list[dict],
     args: argparse.Namespace,
+    out_path: Path | None = None,
+    page_count: int = 0,
+    stitched_count: int = 0,
 ) -> list[dict]:
     engine = (args.engine or "bing").strip().lower()
     total = len(paragraphs)
     if total == 0:
+        if out_path is not None:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(
+                json.dumps(
+                    {
+                        "version": "1.2.0",
+                        "engine": args.engine,
+                        "pageCount": page_count,
+                        "stitchedCount": stitched_count,
+                        "paragraphs": paragraphs,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            print(f"READY {out_path}", flush=True)
         return paragraphs
 
     # Pre-mark items that should stay verbatim (equations, bibliography entries, pure URLs)
@@ -521,8 +604,25 @@ def translate_paragraphs(
             in_references = False
         skip = should_skip_translation(p, in_references)
         skip_flags.append(skip)
-        if skip:
-            p["zh"] = p["en"]
+        p["zh"] = p["en"] if skip else ""
+
+    if out_path is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps(
+                {
+                    "version": "1.2.0",
+                    "engine": args.engine,
+                    "pageCount": page_count,
+                    "stitchedCount": stitched_count,
+                    "paragraphs": paragraphs,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(f"READY {out_path}", flush=True)
 
     target_indices = [i for i, skip in enumerate(skip_flags) if not skip]
     target_total = len(target_indices)
@@ -534,30 +634,36 @@ def translate_paragraphs(
     if args.custom_prompt:
         sys_prompt = f"{sys_prompt}\n补充要求：{args.custom_prompt.strip()}"
 
-    emit_progress(22, f"已完成跨页拼句（共 {target_total} 段待译），正在初始化 {engine} 翻译...")
-
     if engine in llm_engines:
+        batches = build_llm_batches(paragraphs, target_indices)
+        emit_progress(
+            20,
+            f"已合并断句并智能分组（共 {target_total} 段 -> {len(batches)} 批），正在启动 {engine}...",
+        )
         endpoint = normalize_chat_url(engine, args.base_url)
         runner = OpenAICompatRunner(endpoint, args.api_key, args.model, sys_prompt)
-        workers = max(1, min(int(args.qps or 4), 4))
+        workers = 1 if engine == "ollama" else max(1, min(int(args.qps or 4), 4))
 
-        def work(idx: int) -> tuple[int, str]:
-            p = paragraphs[idx]
+        def work_batch(b_items: list[tuple[int, str]]) -> list[tuple[int, str]]:
+            first_idx = b_items[0][0]
             ctx = ""
-            if idx > 0 and paragraphs[idx - 1]["kind"] in ("body", "heading"):
-                ctx = paragraphs[idx - 1]["en"][-180:]
-            return idx, runner.translate(p["en"], ctx)
+            if first_idx > 0 and paragraphs[first_idx - 1]["kind"] in ("body", "heading"):
+                ctx = paragraphs[first_idx - 1]["en"][-180:]
+            return runner.translate_batch(b_items, ctx)
 
         done = 0
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            futures = {ex.submit(work, i): i for i in target_indices}
+            futures = [ex.submit(work_batch, b) for b in batches]
             for fut in as_completed(futures):
-                idx, zh = fut.result()
-                paragraphs[idx]["zh"] = zh
-                done += 1
+                results = fut.result()
+                for idx, zh in results:
+                    paragraphs[idx]["zh"] = zh
+                emit_patch(results)
+                done += len(results)
                 pct = 25 + int((done / target_total) * 72)
-                emit_progress(pct, f"正在翻译连贯段落 ({done}/{target_total})...")
+                emit_progress(pct, f"边翻边看进行中 ({done}/{target_total})...")
     else:
+        emit_progress(22, f"已完成跨页拼句（共 {target_total} 段待译），正在初始化 {engine} 翻译...")
         max_len = 850 if engine == "bing" else (3600 if engine == "google" else 2800)
         workers = max(1, min(int(args.qps or 4), 4))
         tls = threading.local()
@@ -620,10 +726,12 @@ def translate_paragraphs(
                     _, zh = fut.result()
                     paragraphs[idx]["zh"] = zh
                 except Exception as exc:
-                    paragraphs[idx]["zh"] = f"[该段翻译失败: {exc}]"
+                    zh = f"[该段翻译失败: {exc}]"
+                    paragraphs[idx]["zh"] = zh
+                emit_patch([(idx, zh)])
                 done += 1
                 pct = 25 + int((done / target_total) * 72)
-                emit_progress(pct, f"正在翻译连贯段落 ({done}/{target_total})...")
+                emit_progress(pct, f"边翻边看进行中 ({done}/{target_total})...")
 
     return paragraphs
 
@@ -649,12 +757,18 @@ def main() -> int:
     emit_progress(10, "正在解析双栏版式并合并跨栏/跨页断句...")
     page_count, paragraphs, stitched_count = extract_and_stitch(pdf_path)
 
-    translate_paragraphs(paragraphs, args)
-
     out_path = Path(args.output)
+    translate_paragraphs(
+        paragraphs,
+        args,
+        out_path=out_path,
+        page_count=page_count,
+        stitched_count=stitched_count,
+    )
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": "1.1.1",
+        "version": "1.2.0",
         "engine": args.engine,
         "pageCount": page_count,
         "stitchedCount": stitched_count,
