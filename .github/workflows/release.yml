@@ -25,10 +25,11 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Validate JavaScript syntax
+      - name: Validate JavaScript and Python syntax
         run: |
           node --check bootstrap.js
           node --check content/main.js
+          python -m py_compile content/reflow_helper.py
 
       - name: Build XPI package
         run: python build.py

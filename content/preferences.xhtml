@@ -78,12 +78,28 @@
       </html:div>
 
       <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-import-zpt">零成本快速配置</html:label>
+        <html:button id="zbt-pref-import-zpt" type="button">一键导入 Translate for Zotero 接口</html:button>
+        <html:span id="zbt-pref-import-status" class="zbt-pref-status">若已在「划词翻译」配置免费/自建大模型，可一键复用</html:span>
+      </html:div>
+
+      <html:div class="zbt-pref-row" id="zbt-row-prompt">
+        <html:label class="zbt-pref-label" for="zbt-pref-prompt">学术补充提示词</html:label>
+        <html:input id="zbt-pref-prompt" class="zbt-pref-input" type="text"
+                    placeholder="可选，如：土木工程/地球物理专业术语，保持中文流畅连贯（大模型生效）"
+                    preference="extensions.zotero.bilingualReader.customPrompt" />
+      </html:div>
+
+      <html:div class="zbt-pref-row">
         <html:label class="zbt-pref-label" for="zbt-pref-langin">源语言 → 目标语言</html:label>
-        <html:input id="zbt-pref-langin" style="width:80px;padding:4px 8px;" type="text"
+        <html:input id="zbt-pref-langin" style="width:70px;padding:4px 8px;" type="text"
                     preference="extensions.zotero.bilingualReader.langIn" />
         <html:span>→</html:span>
-        <html:input id="zbt-pref-langout" style="width:80px;padding:4px 8px;" type="text"
+        <html:input id="zbt-pref-langout" style="width:70px;padding:4px 8px;" type="text"
                     preference="extensions.zotero.bilingualReader.langOut" />
+        <html:label for="zbt-pref-qps" style="margin-left:14px;">并发速率 (QPS)</html:label>
+        <html:input id="zbt-pref-qps" style="width:60px;padding:4px 8px;" type="number" min="1" max="20"
+                    preference="extensions.zotero.bilingualReader.qps" />
       </html:div>
     </vbox>
   </groupbox>
@@ -91,6 +107,14 @@
   <groupbox>
     <label><html:h2>阅读与对照行为</html:h2></label>
     <vbox>
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-viewmode">默认对照模式</html:label>
+        <html:select id="zbt-pref-viewmode" class="zbt-pref-input" preference="extensions.zotero.bilingualReader.viewMode">
+          <html:option value="reflow">连贯译文（智能合并跨栏/跨页断句，推荐）</html:option>
+          <html:option value="pdf">原版式 PDF（1:1 保留原双栏与公式排版）</html:option>
+        </html:select>
+      </html:div>
+
       <html:div class="zbt-pref-row">
         <html:label class="zbt-pref-label" for="zbt-pref-splitmode">默认对照排版</html:label>
         <html:select id="zbt-pref-splitmode" class="zbt-pref-input" preference="extensions.zotero.bilingualReader.splitMode">

@@ -114,15 +114,54 @@
     return null;
   }
 
+  const ACADEMIC_SYSTEM_PROMPT =
+    "你是专业学术文献翻译专家。请将英文段落翻译为自然、准确、地道、前后连贯的学术中文。" +
+    "遇到栏尾或页尾尚未结束的句子时，请保持语义流畅衔接，不要擅自添加多余句号或造成语病；严格保留公式、变量、数字与文献引用格式。";
+
   const state = {
     pluginID: null,
     rootURI: null,
     menuID: null,
     prefPaneID: null,
     inFlight: new Map(), // sourceItemID -> Promise<Zotero.Item>
+    reflowInFlight: new Map(), // sourceItemID -> Promise<object>
     sessions: new WeakMap(), // reader -> session controller
     notifierID: null,
   };
+
+  function getZbtCacheDir() {
+    const prof = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
+    return PathUtils.join(prof, "zbt-cache");
+  }
+
+  function getReflowCachePath(sourceItem) {
+    return PathUtils.join(getZbtCacheDir(), `${sourceItem.key}.reflow.json`);
+  }
+
+  async function hasCachedReflow(sourceItem) {
+    try {
+      const p = getReflowCachePath(sourceItem);
+      return await IOUtils.exists(p);
+    } catch {
+      return false;
+    }
+  }
+
+  async function ensureReflowHelperScript() {
+    const cacheDir = getZbtCacheDir();
+    await IOUtils.makeDirectory(cacheDir);
+    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.1.0.py");
+    const url = state.rootURI + "content/reflow_helper.py";
+    let src = "";
+    try {
+      src = Zotero.File.getContentsFromURL(url);
+    } catch {
+      const resp = await fetch(url);
+      src = await resp.text();
+    }
+    await IOUtils.writeUTF8(destPath, src);
+    return destPath;
+  }
 
   async function resolveExecutablePath() {
     const configured = String(getPref("executablePath", "") || "").trim();
@@ -147,6 +186,43 @@
     );
   }
 
+  async function resolvePythonPath(exePath = null) {
+    const candidates = [];
+    if (exePath) {
+      const dir = PathUtils.parent(exePath);
+      if (dir) {
+        candidates.push(PathUtils.join(dir, "python.exe"), PathUtils.join(dir, "python"));
+      }
+    }
+    try {
+      const appData = Services.dirsvc.get("AppData", Ci.nsIFile).path;
+      candidates.push(
+        PathUtils.join(appData, "uv", "tools", "pdf2zh-next", "Scripts", "python.exe")
+      );
+    } catch {}
+    try {
+      const home = Services.dirsvc.get("Home", Ci.nsIFile).path;
+      candidates.push(
+        PathUtils.join(home, ".local", "share", "uv", "tools", "pdf2zh-next", "bin", "python"),
+        PathUtils.join(home, ".local", "share", "uv", "tools", "pdf2zh-next", "bin", "python3"),
+        PathUtils.join(home, "AppData", "Roaming", "uv", "tools", "pdf2zh-next", "Scripts", "python.exe")
+      );
+    } catch {}
+
+    for (const c of candidates) {
+      try {
+        if (c && (await IOUtils.exists(c))) return c;
+      } catch {}
+    }
+    for (const name of ["python3", "python"]) {
+      try {
+        const found = await Subprocess.pathSearch(name);
+        if (found) return found;
+      } catch {}
+    }
+    throw new Error("未找到 pdf2zh-next 的 Python 运行环境，请确认已正确安装 pdf2zh_next。");
+  }
+
   function buildCliArgs(inputPath, outDir) {
     const engine = String(getPref("engine", "bing") || "bing").trim();
     const langIn = String(getPref("langIn", "en") || "en").trim();
@@ -155,8 +231,14 @@
     const apiKey = String(getPref("apiKey", "") || "").trim();
     const baseUrl = String(getPref("apiBaseUrl", "") || "").trim();
     const model = String(getPref("apiModel", "") || "").trim();
+    const qps = Math.max(1, Math.min(20, parseInt(getPref("qps", 4), 10) || 4));
+    const customPrompt = String(getPref("customPrompt", "") || "").trim();
+    const sysPrompt = customPrompt
+      ? `${ACADEMIC_SYSTEM_PROMPT}\n补充要求：${customPrompt}`
+      : ACADEMIC_SYSTEM_PROMPT;
 
     const args = [];
+    let isLlm = false;
     switch (engine) {
       case "google":
         args.push("--google");
@@ -168,28 +250,32 @@
         if (!apiKey) throw new Error("已选择 DeepSeek 引擎，请先在设置中填写 API Key。");
         args.push("--deepseek", "--deepseek-api-key", apiKey);
         if (model) args.push("--deepseek-model", model);
+        isLlm = true;
         break;
       case "gemini":
         if (!apiKey) throw new Error("已选择 Gemini 引擎，请先在设置中填写 API Key。");
         args.push("--gemini", "--gemini-api-key", apiKey);
         if (model) args.push("--gemini-model", model);
+        isLlm = true;
         break;
       case "openai":
         if (!apiKey) throw new Error("已选择 OpenAI 引擎，请先在设置中填写 API Key。");
         args.push("--openai", "--openai-api-key", apiKey);
         if (baseUrl) args.push("--openai-base-url", baseUrl);
         if (model) args.push("--openai-model", model);
+        isLlm = true;
         break;
       case "openaicompatible":
-        if (!apiKey) throw new Error("已选择 OpenAI 兼容接口，请先在设置中填写 API Key。");
-        args.push("--openaicompatible", "--openai-compatible-api-key", apiKey);
+        args.push("--openaicompatible", "--openai-compatible-api-key", apiKey || "free");
         if (baseUrl) args.push("--openai-compatible-base-url", baseUrl);
         if (model) args.push("--openai-compatible-model", model);
+        isLlm = true;
         break;
       case "ollama":
         args.push("--ollama");
         if (baseUrl) args.push("--ollama-host", baseUrl);
         if (model) args.push("--ollama-model", model);
+        isLlm = true;
         break;
       case "bing":
       default:
@@ -197,7 +283,10 @@
         break;
     }
 
-    args.push("--lang-in", langIn, "--lang-out", langOut, "--output", outDir);
+    if (isLlm) {
+      args.push("--custom-system-prompt", sysPrompt);
+    }
+    args.push("--qps", String(qps), "--lang-in", langIn, "--lang-out", langOut, "--output", outDir);
     if (!saveDual) {
       args.push("--no-dual");
     }
@@ -465,6 +554,154 @@
     return promise;
   }
 
+  async function runReflowTranslation(sourceItem, onProgress) {
+    const inputPath = await sourceItem.getFilePathAsync();
+    if (!inputPath || !(await IOUtils.exists(inputPath))) {
+      throw new Error("无法找到原 PDF 本地文件，请确认附件已下载到本地。");
+    }
+
+    let exePath = null;
+    try {
+      exePath = await resolveExecutablePath();
+    } catch {}
+    const pyPath = await resolvePythonPath(exePath);
+    const helperPath = await ensureReflowHelperScript();
+
+    const engine = String(getPref("engine", "bing") || "bing").trim();
+    const langIn = String(getPref("langIn", "en") || "en").trim();
+    const langOut = String(getPref("langOut", "zh") || "zh").trim();
+    const apiKey = String(getPref("apiKey", "") || "").trim();
+    const baseUrl = String(getPref("apiBaseUrl", "") || "").trim();
+    const model = String(getPref("apiModel", "") || "").trim();
+    const customPrompt = String(getPref("customPrompt", "") || "").trim();
+    const qps = Math.max(1, Math.min(20, parseInt(getPref("qps", 4), 10) || 4));
+
+    if ((engine === "deepseek" || engine === "gemini" || engine === "openai") && !apiKey) {
+      throw new Error(`已选择 ${ENGINE_LABELS[engine] || engine}，请先在设置中填写 API Key。`);
+    }
+    if (engine === "openaicompatible" && !baseUrl) {
+      throw new Error("已选择 OpenAI 兼容接口，请先在设置中填写 API Base URL。");
+    }
+
+    const tempOutJson = PathUtils.join(
+      PathUtils.tempDir,
+      `zbt-reflow-${Zotero.Utilities.randomString()}.json`
+    );
+
+    try {
+      onProgress?.(6, `正在提取段落并合并跨栏/跨页断句 (${ENGINE_LABELS[engine] || engine})...`);
+      const proc = await Subprocess.call({
+        command: pyPath,
+        arguments: [
+          helperPath,
+          "--input",
+          inputPath,
+          "--output",
+          tempOutJson,
+          "--engine",
+          engine,
+          "--lang-in",
+          langIn,
+          "--lang-out",
+          langOut,
+          "--api-key",
+          apiKey,
+          "--base-url",
+          baseUrl,
+          "--model",
+          model,
+          "--custom-prompt",
+          customPrompt,
+          "--qps",
+          String(qps),
+        ],
+        stderr: "stdout",
+        environmentAppend: true,
+        environment: {
+          PYTHONIOENCODING: "utf-8",
+          PYTHONUTF8: "1",
+          PYTHONUNBUFFERED: "1",
+        },
+      });
+
+      let tail = "";
+      let lastPct = 6;
+      let chunk;
+      while ((chunk = await proc.stdout.readString())) {
+        tail = (tail + chunk).slice(-4000);
+        for (const line of chunk.split(/[\r\n]+/)) {
+          const m = line.trim().match(/^PROGRESS\s+(\d{1,3})\s+(.+)$/);
+          if (m) {
+            const pct = Math.max(lastPct, Math.min(99, parseInt(m[1], 10)));
+            lastPct = pct;
+            onProgress?.(pct, m[2].trim());
+          }
+        }
+      }
+
+      const { exitCode } = await proc.wait();
+      if (exitCode !== 0) {
+        const snippet = tail.trim().split(/\r?\n/).slice(-8).join("\n");
+        throw new Error(`连贯译文引擎退出码 ${exitCode}\n${snippet}`);
+      }
+      if (!(await IOUtils.exists(tempOutJson))) {
+        throw new Error("连贯译文处理完成，但未生成输出数据。");
+      }
+
+      const rawText = await IOUtils.readUTF8(tempOutJson);
+      const data = JSON.parse(rawText);
+      const cachePath = getReflowCachePath(sourceItem);
+      await IOUtils.makeDirectory(getZbtCacheDir());
+      await IOUtils.writeUTF8(cachePath, rawText);
+      return data;
+    } finally {
+      await IOUtils.remove(tempOutJson, { ignoreAbsent: true });
+    }
+  }
+
+  function translateReflowShared(sourceItem, forceRetranslate = false, onProgress = null) {
+    if (!sourceItem || !sourceItem.isAttachment()) {
+      return Promise.reject(new Error("请选择有效的 PDF 附件。"));
+    }
+
+    const key = sourceItem.id;
+    const progressListeners = new Set();
+    if (onProgress) progressListeners.add(onProgress);
+
+    if (state.reflowInFlight.has(key)) {
+      const existingEntry = state.reflowInFlight.get(key);
+      if (onProgress) existingEntry.listeners.add(onProgress);
+      return existingEntry.promise;
+    }
+
+    const notify = (pct, text) => {
+      for (const fn of progressListeners) {
+        try {
+          fn(pct, text);
+        } catch {}
+      }
+    };
+
+    const promise = (async () => {
+      if (!forceRetranslate) {
+        const cachePath = getReflowCachePath(sourceItem);
+        if (await IOUtils.exists(cachePath)) {
+          try {
+            const cached = JSON.parse(await IOUtils.readUTF8(cachePath));
+            if (cached?.paragraphs?.length) return cached;
+          } catch {}
+        }
+      }
+      return await runReflowTranslation(sourceItem, notify);
+    })();
+
+    state.reflowInFlight.set(key, { promise, listeners: progressListeners });
+    promise.finally(() => {
+      state.reflowInFlight.delete(key);
+    });
+    return promise;
+  }
+
   function injectReaderStyles(doc) {
     if (doc.getElementById("zbt-reader-style")) return;
     const style = doc.createElement("style");
@@ -627,6 +864,31 @@
         text-align: center;
         white-space: nowrap;
       }
+      .zbt-mode-group {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px;
+        border-radius: 6px;
+        background: var(--fill-quinary, rgba(128,128,128,0.18));
+        gap: 2px;
+      }
+      .zbt-mode-btn {
+        height: 20px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--fill-secondary, #6b7280);
+        font-size: 11px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .zbt-mode-btn.active {
+        background: var(--material-background, #ffffff);
+        color: var(--fill-primary, #1f2328);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+      }
       .zbt-mini-badge {
         background: rgba(59, 130, 246, 0.15);
         color: #3b82f6;
@@ -693,6 +955,138 @@
         display: block;
         visibility: visible !important;
       }
+      #zbt-viewer-iframe.hidden,
+      #zbt-reflow-view.hidden {
+        display: none !important;
+      }
+      #zbt-reflow-view {
+        width: 100%;
+        height: 100%;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 16px 22px 48px;
+        background: var(--material-background, #f7f8fa);
+        color: var(--fill-primary, #1f2328);
+        font-size: calc(15px * var(--zbt-reflow-scale, 1));
+        line-height: 1.78;
+        user-select: text;
+      }
+      .zbt-reflow-summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        margin-bottom: 14px;
+        border-radius: 8px;
+        background: var(--fill-quinary, rgba(128,128,128,0.12));
+        color: var(--fill-secondary, #6b7280);
+        font-size: 12px;
+      }
+      .zbt-reflow-page-sep {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px;
+        color: var(--fill-secondary, #6b7280);
+        font-size: 11px;
+        letter-spacing: 0.4px;
+      }
+      .zbt-reflow-page-sep::before,
+      .zbt-reflow-page-sep::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--fill-quinary, rgba(128,128,128,0.22));
+      }
+      .zbt-reflow-card {
+        position: relative;
+        padding: 10px 14px;
+        margin-bottom: 10px;
+        border-radius: 8px;
+        background: var(--material-toolbar, rgba(255,255,255,0.04));
+        border: 1px solid var(--fill-quinary, rgba(128,128,128,0.16));
+      }
+      .zbt-reflow-card:hover {
+        border-color: rgba(59, 130, 246, 0.38);
+      }
+      .zbt-reflow-card-heading {
+        background: transparent;
+        border-color: transparent;
+        padding: 6px 4px 2px;
+        margin-top: 8px;
+      }
+      .zbt-reflow-card-heading .zbt-reflow-zh {
+        font-size: 1.15em;
+        font-weight: 700;
+      }
+      .zbt-reflow-card-footnote {
+        font-size: 0.86em;
+        opacity: 0.84;
+      }
+      .zbt-reflow-card-caption {
+        font-size: 0.92em;
+        border-left: 3px solid #3b82f6;
+      }
+      .zbt-reflow-card-equation {
+        font-family: "Cambria Math", "Times New Roman", monospace;
+        text-align: center;
+        opacity: 0.9;
+      }
+      .zbt-reflow-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+        font-size: 11px;
+        color: var(--fill-secondary, #6b7280);
+      }
+      .zbt-reflow-page-pill {
+        cursor: pointer;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: var(--fill-quinary, rgba(128,128,128,0.16));
+      }
+      .zbt-reflow-page-pill:hover {
+        color: #3b82f6;
+      }
+      .zbt-stitched-badge {
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: rgba(52, 168, 83, 0.16);
+        color: #2e9b4d;
+        font-weight: 500;
+      }
+      .zbt-reflow-toggle-en {
+        margin-left: auto;
+        border: 0;
+        background: transparent;
+        color: var(--fill-secondary, #6b7280);
+        font-size: 11px;
+        cursor: pointer;
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      .zbt-reflow-toggle-en:hover {
+        background: var(--fill-quinary, rgba(128,128,128,0.16));
+        color: var(--fill-primary, inherit);
+      }
+      .zbt-reflow-zh {
+        text-align: justify;
+        word-break: break-word;
+      }
+      .zbt-reflow-en {
+        display: none;
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed var(--fill-quinary, rgba(128,128,128,0.25));
+        color: var(--fill-secondary, #6b7280);
+        font-size: 0.88em;
+        line-height: 1.55;
+      }
+      .zbt-reflow-card.zbt-en-visible .zbt-reflow-en {
+        display: block;
+      }
       #split-view.zbt-resizing iframe {
         pointer-events: none !important;
       }
@@ -716,11 +1110,16 @@
       button: null,
       busyLabel: null,
       paneOpen: false,
+      viewMode: String(getPref("viewMode", "reflow")),
       splitMode: String(getPref("splitMode", "left-right")),
       syncScroll: Boolean(getPref("syncScroll", true)),
       translatedItem: null,
       loadedItemId: null,
+      reflowData: null,
+      loadedReflowKey: null,
+      reflowScale: 1.0,
       iframe: null,
+      reflowView: null,
       suppressLeftUntil: 0,
       suppressRightUntil: 0,
       primaryHooked: false,
@@ -729,6 +1128,7 @@
       rightHookedWin: null,
       rightScrollHandler: null,
       rightContainer: null,
+      rightReflowScrollHandler: null,
       webviewerLoadedHandler: null,
       uiEls: {},
 
@@ -761,7 +1161,7 @@
       },
 
       syncToolbarUi(engineLabel = null) {
-        const { btnSync, btnLayout, badge } = this.uiEls;
+        const { btnSync, btnLayout, badge, btnModeReflow, btnModePdf, btnOpenTab } = this.uiEls;
         if (btnSync) {
           btnSync.classList.toggle("active", this.syncScroll);
         }
@@ -769,12 +1169,38 @@
           btnLayout.textContent =
             this.splitMode === "left-right" ? "左右视图" : "上下视图";
         }
+        if (btnModeReflow) {
+          btnModeReflow.classList.toggle("active", this.viewMode === "reflow");
+        }
+        if (btnModePdf) {
+          btnModePdf.classList.toggle("active", this.viewMode === "pdf");
+        }
         if (badge && engineLabel) {
           badge.textContent = engineLabel;
+        }
+        if (btnOpenTab) {
+          btnOpenTab.style.display = this.viewMode === "pdf" ? "" : "none";
+        }
+        if (this.iframe) {
+          this.iframe.classList.toggle("hidden", this.viewMode !== "pdf");
+        }
+        if (this.reflowView) {
+          this.reflowView.classList.toggle("hidden", this.viewMode !== "reflow");
         }
       },
 
       updateRightReadout() {
+        if (this.viewMode === "reflow") {
+          if (this.uiEls.zoomLabel) {
+            this.uiEls.zoomLabel.textContent = `${Math.round(this.reflowScale * 100)}%`;
+          }
+          if (this.uiEls.pageLabel && this.reflowData) {
+            const total = this.reflowData.pageCount || 0;
+            const anchor = this.computeReflowAnchor();
+            this.uiEls.pageLabel.textContent = total ? `${anchor.pageIndex + 1} / ${total}` : "- / -";
+          }
+          return;
+        }
         const app = getPdfApp(this.iframe?.contentWindow);
         const pdfViewer = app?.pdfViewer;
         if (!pdfViewer) return;
@@ -848,12 +1274,12 @@
 
           const leftGrp = this.doc.createElement("div");
           leftGrp.className = "zbt-mini-group";
-          const btnZoomOut = makeBtn("−", "缩小");
+          const btnZoomOut = makeBtn("−", "缩小 / 减小字号");
           const zoomLabel = this.doc.createElement("span");
           zoomLabel.className = "zbt-mini-meta";
           zoomLabel.textContent = "100%";
-          const btnZoomIn = makeBtn("+", "放大");
-          const btnFit = makeBtn("适应", "适应面板宽度");
+          const btnZoomIn = makeBtn("+", "放大 / 增大字号");
+          const btnFit = makeBtn("适应", "适应宽度 / 重置字号");
           leftGrp.append(btnZoomOut, zoomLabel, btnZoomIn, btnFit);
 
           const div1 = this.doc.createElement("div");
@@ -864,10 +1290,17 @@
           const pageLabel = this.doc.createElement("span");
           pageLabel.className = "zbt-mini-meta";
           pageLabel.textContent = "- / -";
+
+          const modeGrp = this.doc.createElement("div");
+          modeGrp.className = "zbt-mode-group";
+          const btnModeReflow = makeBtn("连贯译文", "自动合并跨栏/跨页断句并上下文连贯翻译", "zbt-mode-btn");
+          const btnModePdf = makeBtn("原版式", "1:1 保留原 PDF 双栏与公式排版", "zbt-mode-btn");
+          modeGrp.append(btnModeReflow, btnModePdf);
+
           const badge = this.doc.createElement("span");
           badge.className = "zbt-mini-badge";
           badge.textContent = "中文译文";
-          midGrp.append(pageLabel, badge);
+          midGrp.append(pageLabel, modeGrp, badge);
 
           const rightGrp = this.doc.createElement("div");
           rightGrp.className = "zbt-mini-group";
@@ -922,36 +1355,91 @@
           iframe.id = "zbt-viewer-iframe";
           iframe.src = NATIVE_VIEWER_URL;
 
-          body.append(overlay, iframe);
+          const reflowView = this.doc.createElement("div");
+          reflowView.id = "zbt-reflow-view";
+
+          body.append(overlay, reflowView, iframe);
           pane.append(toolbar, body);
           splitView.appendChild(pane);
 
           this.iframe = iframe;
+          this.reflowView = reflowView;
           this.uiEls = {
             zoomLabel,
             pageLabel,
             badge,
+            btnModeReflow,
+            btnModePdf,
             btnSync,
             btnLayout,
+            btnOpenTab,
             overlay,
             spinner,
             statusTitle,
             statusSubtitle,
           };
 
+          let reflowRaf = 0;
+          this.rightReflowScrollHandler = () => {
+            if (reflowRaf) return;
+            reflowRaf = this.readerWin.requestAnimationFrame(() => {
+              reflowRaf = 0;
+              if (this.viewMode !== "reflow") return;
+              this.updateRightReadout();
+              if (!this.paneOpen || !this.syncScroll) return;
+              if (Date.now() < this.suppressRightUntil) return;
+              const anchor = this.computeReflowAnchor();
+              this.scrollPrimaryTo(anchor.pageIndex, anchor.fraction);
+            });
+          };
+          reflowView.addEventListener("scroll", this.rightReflowScrollHandler, { passive: true });
+
+          btnModeReflow.addEventListener("click", () => {
+            if (this.viewMode === "reflow") return;
+            this.viewMode = "reflow";
+            setPref("viewMode", "reflow");
+            this.syncToolbarUi();
+            this.openAndTranslate(false).catch((e) => Zotero.logError(e));
+          });
+          btnModePdf.addEventListener("click", () => {
+            if (this.viewMode === "pdf") return;
+            this.viewMode = "pdf";
+            setPref("viewMode", "pdf");
+            this.syncToolbarUi();
+            this.openAndTranslate(false).catch((e) => Zotero.logError(e));
+          });
+
           btnZoomOut.addEventListener("click", () => {
+            if (this.viewMode === "reflow") {
+              this.reflowScale = Math.max(0.75, +(this.reflowScale - 0.1).toFixed(2));
+              this.reflowView?.style.setProperty("--zbt-reflow-scale", String(this.reflowScale));
+              this.updateRightReadout();
+              return;
+            }
             const pv = getPdfApp(this.iframe?.contentWindow)?.pdfViewer;
             if (!pv) return;
             pv.currentScale = Math.max(0.4, +((pv.currentScale || 1) - 0.15).toFixed(2));
             this.updateRightReadout();
           });
           btnZoomIn.addEventListener("click", () => {
+            if (this.viewMode === "reflow") {
+              this.reflowScale = Math.min(1.65, +(this.reflowScale + 0.1).toFixed(2));
+              this.reflowView?.style.setProperty("--zbt-reflow-scale", String(this.reflowScale));
+              this.updateRightReadout();
+              return;
+            }
             const pv = getPdfApp(this.iframe?.contentWindow)?.pdfViewer;
             if (!pv) return;
             pv.currentScale = Math.min(3.0, +((pv.currentScale || 1) + 0.15).toFixed(2));
             this.updateRightReadout();
           });
           btnFit.addEventListener("click", () => {
+            if (this.viewMode === "reflow") {
+              this.reflowScale = 1.0;
+              this.reflowView?.style.setProperty("--zbt-reflow-scale", "1");
+              this.updateRightReadout();
+              return;
+            }
             const pv = getPdfApp(this.iframe?.contentWindow)?.pdfViewer;
             if (!pv) return;
             pv.currentScaleValue = "page-width";
@@ -984,6 +1472,7 @@
           this.syncToolbarUi();
         } else {
           this.iframe = this.doc.getElementById("zbt-viewer-iframe");
+          this.reflowView = this.doc.getElementById("zbt-reflow-view");
         }
 
         return splitView;
@@ -1120,7 +1609,53 @@
         container.scrollTop = div.offsetTop + Math.max(0, Math.min(1, fraction)) * div.offsetHeight;
       },
 
+      computeReflowAnchor() {
+        const view = this.reflowView;
+        if (!view) return { pageIndex: 0, fraction: 0 };
+        const markers = [...view.querySelectorAll(".zbt-reflow-page-sep")];
+        if (!markers.length) return { pageIndex: 0, fraction: 0 };
+        const top = view.scrollTop;
+        let activeIdx = 0;
+        let activeTop = 0;
+        let nextTop = view.scrollHeight;
+        for (let i = 0; i < markers.length; i++) {
+          const pno = parseInt(markers[i].dataset.page || "1", 10) - 1;
+          const off = markers[i].offsetTop;
+          if (off <= top + 40) {
+            activeIdx = Math.max(0, pno);
+            activeTop = off;
+            nextTop = markers[i + 1] ? markers[i + 1].offsetTop : view.scrollHeight;
+          } else {
+            if (i === 0) nextTop = off;
+            break;
+          }
+        }
+        const span = Math.max(1, nextTop - activeTop);
+        const frac = Math.max(0, Math.min(1, (top - activeTop) / span));
+        return { pageIndex: activeIdx, fraction: frac };
+      },
+
       scrollRightTo(pageIndex, fraction) {
+        if (this.viewMode === "reflow") {
+          const view = this.reflowView;
+          if (!view) return;
+          const markers = [...view.querySelectorAll(".zbt-reflow-page-sep")];
+          if (!markers.length) return;
+          const targetPage = pageIndex + 1;
+          let targetIdx = markers.findIndex(
+            (m) => parseInt(m.dataset.page || "1", 10) >= targetPage
+          );
+          if (targetIdx < 0) targetIdx = markers.length - 1;
+          const startTop = markers[targetIdx].offsetTop;
+          const endTop = markers[targetIdx + 1]
+            ? markers[targetIdx + 1].offsetTop
+            : view.scrollHeight;
+          this.suppressRightUntil = Date.now() + 100;
+          view.scrollTop =
+            startTop + Math.max(0, Math.min(1, fraction)) * Math.max(0, endTop - startTop);
+          this.updateRightReadout();
+          return;
+        }
         const rWin = this.iframe?.contentWindow;
         const container = rWin?.document?.getElementById("viewerContainer");
         const pages = getPdfApp(rWin)?.pdfViewer?._pages || [];
@@ -1130,6 +1665,86 @@
         if (!div) return;
         this.suppressRightUntil = Date.now() + 100;
         container.scrollTop = div.offsetTop + Math.max(0, Math.min(1, fraction)) * div.offsetHeight;
+        this.updateRightReadout();
+      },
+
+      renderReflowData(data, engineLabel) {
+        const view = this.reflowView;
+        if (!view) return;
+        view.textContent = "";
+        view.style.setProperty("--zbt-reflow-scale", String(this.reflowScale));
+
+        const summary = this.doc.createElement("div");
+        summary.className = "zbt-reflow-summary";
+        const leftSum = this.doc.createElement("span");
+        const engText = ENGINE_LABELS[data.engine] || engineLabel || data.engine || "";
+        leftSum.textContent = `共 ${data.pageCount || "?"} 页 · 已合并 ${data.stitchedCount || 0} 处跨栏/跨页断句`;
+        const rightSum = this.doc.createElement("span");
+        rightSum.textContent = `引擎：${engText}`;
+        summary.append(leftSum, rightSum);
+        view.appendChild(summary);
+
+        let lastPageShown = 0;
+        for (const p of data.paragraphs || []) {
+          const pStart = p.pageStart || 1;
+          if (pStart > lastPageShown) {
+            const sep = this.doc.createElement("div");
+            sep.className = "zbt-reflow-page-sep";
+            sep.dataset.page = String(pStart);
+            sep.textContent = `第 ${pStart} 页`;
+            view.appendChild(sep);
+            lastPageShown = pStart;
+          }
+
+          const card = this.doc.createElement("div");
+          const kind = p.kind || "body";
+          card.className = `zbt-reflow-card zbt-reflow-card-${kind}`;
+          card.dataset.page = String(pStart);
+
+          const meta = this.doc.createElement("div");
+          meta.className = "zbt-reflow-meta";
+
+          const pagePill = this.doc.createElement("span");
+          pagePill.className = "zbt-reflow-page-pill";
+          pagePill.title = "点击跳转左侧原文对应页";
+          pagePill.textContent =
+            p.pageEnd && p.pageEnd !== pStart ? `P${pStart}→P${p.pageEnd}` : `P${pStart}`;
+          pagePill.addEventListener("click", () => {
+            this.scrollPrimaryTo(Math.max(0, pStart - 1), 0);
+          });
+          meta.appendChild(pagePill);
+
+          if (p.stitched) {
+            const badgeEl = this.doc.createElement("span");
+            badgeEl.className = "zbt-stitched-badge";
+            badgeEl.textContent =
+              p.pageEnd && p.pageEnd !== pStart ? "跨页自动连句" : "跨栏自动连句";
+            meta.appendChild(badgeEl);
+          }
+
+          const toggleEn = this.doc.createElement("button");
+          toggleEn.type = "button";
+          toggleEn.className = "zbt-reflow-toggle-en";
+          toggleEn.textContent = "原文";
+          toggleEn.addEventListener("click", () => {
+            card.classList.toggle("zbt-en-visible");
+          });
+          meta.appendChild(toggleEn);
+
+          const zhEl = this.doc.createElement("div");
+          zhEl.className = "zbt-reflow-zh";
+          zhEl.textContent = p.zh || "";
+
+          const enEl = this.doc.createElement("div");
+          enEl.className = "zbt-reflow-en";
+          enEl.textContent = p.en || "";
+
+          card.append(meta, zhEl, enEl);
+          view.appendChild(card);
+        }
+
+        this.reflowData = data;
+        this.hideOverlayStatus();
         this.updateRightReadout();
       },
 
@@ -1151,6 +1766,49 @@
           const engine = String(getPref("engine", "bing"));
           const engineLabel = ENGINE_LABELS[engine] || engine;
           this.syncToolbarUi(engineLabel);
+
+          if (this.viewMode === "reflow") {
+            if (!forceRetranslate && this.loadedReflowKey === sourceItem.key && this.reflowData) {
+              this.hideOverlayStatus();
+              this.updateRightReadout();
+              this.updateButtonLabel(null);
+              return;
+            }
+            const cacheExists = !forceRetranslate && (await hasCachedReflow(sourceItem));
+            if (!cacheExists) {
+              this.updateButtonLabel("翻译中...");
+              this.setOverlayStatus(
+                `正在生成连贯译文 (${engineLabel})`,
+                "正在识别双栏顺序、合并跨栏/跨页断句并翻译...",
+                true
+              );
+            }
+            const data = await translateReflowShared(
+              sourceItem,
+              forceRetranslate,
+              (pct, msg) => {
+                const label = pct !== null ? `翻译中 ${pct}%` : "翻译中...";
+                this.updateButtonLabel(label);
+                this.setOverlayStatus(
+                  pct !== null ? `正在生成连贯译文 (${pct}%)` : "正在生成连贯译文...",
+                  msg || "正在智能衔接跨页长句...",
+                  true
+                );
+              }
+            );
+            this.renderReflowData(data, engineLabel);
+            this.loadedReflowKey = sourceItem.key;
+            this.updateButtonLabel(null);
+
+            const pWin = getPrimaryIframeWindow(this.reader, this.doc);
+            const pContainer = pWin?.document?.getElementById("viewerContainer");
+            const pPages = getPdfApp(pWin)?.pdfViewer?._pages || [];
+            if (pContainer && pPages.length && this.syncScroll) {
+              const anchor = this.computeAnchor(pContainer, pPages);
+              this.scrollRightTo(anchor.pageIndex, anchor.fraction);
+            }
+            return;
+          }
 
           if (!forceRetranslate) {
             const cached = await findTranslatedAttachment(sourceItem);
@@ -1269,6 +1927,11 @@
             this.rightContainer.removeEventListener("scroll", this.rightScrollHandler);
           } catch {}
         }
+        if (this.reflowView && this.rightReflowScrollHandler) {
+          try {
+            this.reflowView.removeEventListener("scroll", this.rightReflowScrollHandler);
+          } catch {}
+        }
         if (this.webviewerLoadedHandler) {
           try {
             this.doc.removeEventListener("webviewerloaded", this.webviewerLoadedHandler, true);
@@ -1301,7 +1964,7 @@
       btn.id = "zbt-toggle-btn";
       btn.type = "button";
       btn.className = "toolbar-button zbt-toolbar-btn";
-      btn.title = "一键保留排版翻译并左右对照阅读";
+      btn.title = "一键翻译并开启双语对照阅读（支持连贯译文/原版式双模式）";
       session.button = btn;
       session.updateButtonLabel();
 
@@ -1311,13 +1974,17 @@
 
       append(btn);
 
-      // Auto-open bilingual split view when a translated PDF already exists
+      // Auto-open bilingual split view when a cached translation already exists
       if (getPref("autoOpenSplit", true) && !session.paneOpen) {
         (async () => {
           const sourceItem = await Zotero.Items.getAsync(reader.itemID);
           if (!sourceItem || isTranslationAttachment(sourceItem)) return;
-          const cached = await findTranslatedAttachment(sourceItem);
-          if (cached && !session.paneOpen) {
+          const mode = String(getPref("viewMode", "reflow"));
+          const hasCache =
+            mode === "reflow"
+              ? (await hasCachedReflow(sourceItem)) || Boolean(await findTranslatedAttachment(sourceItem))
+              : Boolean(await findTranslatedAttachment(sourceItem));
+          if (hasCache && !session.paneOpen) {
             await session.openAndTranslate(false);
           }
         })().catch((e) => Zotero.logError(e));
@@ -1451,8 +2118,11 @@
       bindPrefInput(doc, "zbt-pref-apikey", "apiKey");
       bindPrefInput(doc, "zbt-pref-baseurl", "apiBaseUrl");
       bindPrefInput(doc, "zbt-pref-model", "apiModel");
+      bindPrefInput(doc, "zbt-pref-prompt", "customPrompt");
       bindPrefInput(doc, "zbt-pref-langin", "langIn");
       bindPrefInput(doc, "zbt-pref-langout", "langOut");
+      bindPrefInput(doc, "zbt-pref-qps", "qps");
+      bindPrefInput(doc, "zbt-pref-viewmode", "viewMode");
       bindPrefInput(doc, "zbt-pref-splitmode", "splitMode");
       bindPrefInput(doc, "zbt-pref-autoopen", "autoOpenSplit", true);
       bindPrefInput(doc, "zbt-pref-sync", "syncScroll", true);
@@ -1460,11 +2130,13 @@
       bindPrefInput(doc, "zbt-pref-exe", "executablePath");
 
       const engineSel = doc.getElementById("zbt-pref-engine");
+      const keyInput = doc.getElementById("zbt-pref-apikey");
       const baseInput = doc.getElementById("zbt-pref-baseurl");
       const modelInput = doc.getElementById("zbt-pref-model");
       const rowKey = doc.getElementById("zbt-row-apikey");
       const rowBase = doc.getElementById("zbt-row-baseurl");
       const rowModel = doc.getElementById("zbt-row-model");
+      const rowPrompt = doc.getElementById("zbt-row-prompt");
 
       const updateVisibility = () => {
         const eng = engineSel?.value || "bing";
@@ -1474,6 +2146,7 @@
         if (rowKey) rowKey.style.display = isFree || isOllama ? "none" : "flex";
         if (rowBase) rowBase.style.display = needsBase ? "flex" : "none";
         if (rowModel) rowModel.style.display = isFree ? "none" : "flex";
+        if (rowPrompt) rowPrompt.style.display = isFree ? "none" : "flex";
       };
       updateVisibility();
 
@@ -1492,6 +2165,46 @@
           setPref("apiModel", modelInput.value);
         }
         updateVisibility();
+      });
+
+      const importBtn = doc.getElementById("zbt-pref-import-zpt");
+      const importStatus = doc.getElementById("zbt-pref-import-status");
+      importBtn?.addEventListener("click", () => {
+        try {
+          const zptPrefix = "extensions.zotero.ZoteroPDFTranslate.";
+          let endpoint = String(Zotero.Prefs.get(zptPrefix + "customGPT3.endPoint", true) || "").trim();
+          const zptModel = String(Zotero.Prefs.get(zptPrefix + "customGPT3.model", true) || "").trim();
+          const serviceName = String(Zotero.Prefs.get(zptPrefix + "renameServices.customgpt3", true) || "Translate for Zotero").trim();
+          let secretMap = {};
+          try {
+            const rawSecret = Zotero.Prefs.get(zptPrefix + "secret", true);
+            if (rawSecret) secretMap = JSON.parse(rawSecret);
+          } catch {}
+
+          const zptKey = String(secretMap.customgpt3 || secretMap.openai || secretMap.deepseek || "").trim();
+          if (!endpoint) {
+            importStatus.textContent = "未检测到 Translate for Zotero 的 customGPT3 接口地址。";
+            return;
+          }
+          endpoint = endpoint.replace(/\/chat\/completions\/?$/i, "").replace(/\/+$/, "");
+
+          engineSel.value = "openaicompatible";
+          setPref("engine", "openaicompatible");
+          baseInput.value = endpoint;
+          setPref("apiBaseUrl", endpoint);
+          if (zptModel) {
+            modelInput.value = zptModel;
+            setPref("apiModel", zptModel);
+          }
+          const finalKey = zptKey || "free";
+          keyInput.value = finalKey;
+          setPref("apiKey", finalKey);
+
+          updateVisibility();
+          importStatus.textContent = `已导入「${serviceName}」(${zptModel || "默认模型"})，回到论文点「重译」即可生效！`;
+        } catch (err) {
+          importStatus.textContent = `导入失败：${err.message}`;
+        }
       });
 
       const testBtn = doc.getElementById("zbt-pref-test-btn");
