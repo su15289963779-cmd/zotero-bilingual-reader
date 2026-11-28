@@ -150,7 +150,7 @@
   async function ensureReflowHelperScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.2.py");
+    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.3.py");
     const url = state.rootURI + "content/reflow_helper.py";
     let src = "";
     try {

@@ -458,13 +458,14 @@ class OpenAICompatRunner:
         last_err: Exception | None = None
         for attempt in range(4):
             try:
-                with httpx.Client(timeout=120.0) as client:
+                with httpx.Client(timeout=240.0) as client:
                     if use_ollama_native:
                         ollama_payload = {
                             "model": self.model,
                             "messages": messages,
                             "stream": False,
                             "think": False,
+                            "keep_alive": "30m",
                             "options": {"temperature": 0.3},
                         }
                         resp = client.post(native_url, json=ollama_payload)
@@ -633,7 +634,7 @@ def translate_paragraphs(
         )
         endpoint = normalize_chat_url(engine, args.base_url)
         runner = OpenAICompatRunner(endpoint, args.api_key, args.model, sys_prompt, engine=engine)
-        workers = 1 if engine == "ollama" else max(1, min(int(args.qps or 4), 4))
+        workers = max(1, min(int(args.qps or 4), 8))
 
         def work_batch(b_items: list[tuple[int, str]]) -> list[tuple[int, str]]:
             first_idx = b_items[0][0]
