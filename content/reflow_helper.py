@@ -423,34 +423,72 @@ def normalize_chat_url(engine: str, base_url: str) -> str:
 
 
 class OpenAICompatRunner:
-    def __init__(self, endpoint: str, api_key: str, model: str, system_prompt: str):
+    def __init__(
+        self,
+        endpoint: str,
+        api_key: str,
+        model: str,
+        system_prompt: str,
+        engine: str = "openaicompatible",
+    ):
         self.endpoint = endpoint
         self.api_key = api_key or "free"
         self.model = model or "gpt-4o-mini"
         self.system_prompt = system_prompt
+        self.engine = engine
+
+    @staticmethod
+    def _strip_think(content: str) -> str:
+        cleaned = re.sub(r"<think>[\s\S]*?</think>", "", content or "", flags=re.I)
+        cleaned = re.sub(r"</?think>", "", cleaned, flags=re.I)
+        return cleaned.strip()
 
     def translate(self, text: str, context_tail: str = "") -> str:
         user_msg = text
         if context_tail:
             user_msg = f"【上文末尾语境（仅供参考，勿重复翻译）】\n{context_tail}\n\n【当前待翻译段落】\n{text}"
 
-        payload = {
-            "model": self.model,
-            "messages": [
-                {"role": "system", "content": self.system_prompt},
-                {"role": "user", "content": user_msg},
-            ],
-            "temperature": 0.3,
-        }
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.api_key}",
-        }
+        messages = [
+            {"role": "system", "content": self.system_prompt},
+            {"role": "user", "content": user_msg},
+        ]
+        use_ollama_native = self.engine == "ollama"
+        native_url = re.sub(r"(?:/v1)?/chat/completions$", "/api/chat", self.endpoint)
 
         last_err: Exception | None = None
         for attempt in range(4):
             try:
-                with httpx.Client(timeout=90.0) as client:
+                with httpx.Client(timeout=120.0) as client:
+                    if use_ollama_native:
+                        ollama_payload = {
+                            "model": self.model,
+                            "messages": messages,
+                            "stream": False,
+                            "think": False,
+                            "options": {"temperature": 0.3},
+                        }
+                        resp = client.post(native_url, json=ollama_payload)
+                        if resp.status_code in (400, 404):
+                            use_ollama_native = False
+                        else:
+                            if resp.status_code == 429 or resp.status_code >= 500:
+                                time.sleep(min(20, 2 * (2**attempt)))
+                                last_err = RuntimeError(f"HTTP {resp.status_code}")
+                                continue
+                            resp.raise_for_status()
+                            data = resp.json()
+                            content = data.get("message", {}).get("content", "")
+                            return self._strip_think(content)
+
+                    payload = {
+                        "model": self.model,
+                        "messages": messages,
+                        "temperature": 0.3,
+                    }
+                    headers = {
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {self.api_key}",
+                    }
                     resp = client.post(self.endpoint, json=payload, headers=headers)
                     if resp.status_code == 429 or resp.status_code >= 500:
                         time.sleep(min(20, 2 * (2**attempt)))
@@ -459,7 +497,7 @@ class OpenAICompatRunner:
                     resp.raise_for_status()
                     data = resp.json()
                     content = data["choices"][0]["message"]["content"]
-                    return (content or "").strip()
+                    return self._strip_think(content)
             except Exception as exc:
                 last_err = exc
                 time.sleep(min(15, 1.5 * (2**attempt)))
@@ -580,7 +618,7 @@ def translate_paragraphs(
             out_path.write_text(
                 json.dumps(
                     {
-                        "version": "1.2.0",
+                        "version": "1.2.1",
                         "engine": args.engine,
                         "pageCount": page_count,
                         "stitchedCount": stitched_count,
@@ -611,7 +649,7 @@ def translate_paragraphs(
         out_path.write_text(
             json.dumps(
                 {
-                    "version": "1.2.0",
+                    "version": "1.2.1",
                     "engine": args.engine,
                     "pageCount": page_count,
                     "stitchedCount": stitched_count,
@@ -641,7 +679,7 @@ def translate_paragraphs(
             f"已合并断句并智能分组（共 {target_total} 段 -> {len(batches)} 批），正在启动 {engine}...",
         )
         endpoint = normalize_chat_url(engine, args.base_url)
-        runner = OpenAICompatRunner(endpoint, args.api_key, args.model, sys_prompt)
+        runner = OpenAICompatRunner(endpoint, args.api_key, args.model, sys_prompt, engine=engine)
         workers = 1 if engine == "ollama" else max(1, min(int(args.qps or 4), 4))
 
         def work_batch(b_items: list[tuple[int, str]]) -> list[tuple[int, str]]:
@@ -768,7 +806,7 @@ def main() -> int:
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "version": "1.2.0",
+        "version": "1.2.1",
         "engine": args.engine,
         "pageCount": page_count,
         "stitchedCount": stitched_count,

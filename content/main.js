@@ -150,7 +150,7 @@
   async function ensureReflowHelperScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.0.py");
+    const destPath = PathUtils.join(cacheDir, "reflow_helper-1.2.1.py");
     const url = state.rootURI + "content/reflow_helper.py";
     let src = "";
     try {
@@ -2326,7 +2326,7 @@
           setPref("apiModel", "gemini-2.5-flash");
         } else if (eng === "ollama") {
           baseInput.value = "http://127.0.0.1:11434";
-          modelInput.value = "qwen2.5:7b";
+          modelInput.value = "qwen3.5:4b";
           setPref("apiBaseUrl", baseInput.value);
           setPref("apiModel", modelInput.value);
         }
