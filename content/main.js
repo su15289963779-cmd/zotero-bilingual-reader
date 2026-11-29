@@ -154,7 +154,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.5.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.6.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {

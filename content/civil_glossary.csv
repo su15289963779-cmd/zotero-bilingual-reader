@@ -1,59 +1,235 @@
 source,target,tgt_lng
 mechanized tunneling,机械化掘进（盾构施工）,zh
+tunnel boring machine,全断面隧道掘进机（TBM）,zh
 tunnel shield,盾构机,zh
 front tunnel shield,盾构机前部,zh
-tunnel face,掌子面,zh
-excavation face,开挖掌子面,zh
-segmental lining,管片衬砌,zh
-tunnel lining,隧道衬砌,zh
-lining,衬砌,zh
-overburden,上覆岩土层,zh
-surrounding rock,围岩,zh
-rock mass,岩体,zh
-grouting,注浆,zh
-tail void grouting,壁后注浆,zh
+shield tail,盾尾,zh
+shield machine,盾构机,zh
 earth pressure balance,土压平衡,zh
 slurry shield,泥水盾构,zh
 cutterhead,刀盘,zh
+disc cutter,滚刀,zh
+tunnel face,掌子面,zh
+excavation face,开挖掌子面,zh
+face stability,掌子面稳定性,zh
+segmental lining,管片衬砌,zh
+precast segment,预制管片,zh
+tunnel lining,隧道衬砌,zh
+primary lining,初期支护,zh
+secondary lining,二次衬砌,zh
+lining,衬砌,zh
+shotcrete,喷射混凝土,zh
+rock bolt,锚杆,zh
+anchor cable,锚索,zh
+steel arch,钢拱架,zh
+pipe roofing,管棚支护,zh
+forepoling,超前小导管支护,zh
+grouting,注浆,zh
+tail void grouting,壁后注浆,zh
+synchronous grouting,同步注浆,zh
+overburden,上覆岩土层,zh
+cover-to-diameter ratio,覆跨比（埋深径比）,zh
+crown,拱顶,zh
+invert,仰拱,zh
+springline,拱腰,zh
+sidewall,边墙,zh
+cross passage,联络通道,zh
+working shaft,工作井,zh
+launching shaft,始发井,zh
+receiving shaft,接收井,zh
 thrust force,推力,zh
 jacking force,顶推力,zh
 advance rate,掘进速度,zh
-constitutive model,本构模型,zh
-pore water pressure,孔隙水压力,zh
-effective stress,有效应力,zh
-shear strength,抗剪强度,zh
-cohesion,黏聚力,zh
-friction angle,内摩擦角,zh
-unconfined compressive strength,无侧限抗压强度,zh
-Young's modulus,弹性模量,zh
-Poisson's ratio,泊松比,zh
+torque,扭矩,zh
+chamber pressure,土仓压力,zh
+mucking,出渣,zh
+ground loss,地层损失,zh
+volume loss,地层损失率,zh
+settlement trough,沉降槽,zh
 ground settlement,地层沉降,zh
 surface settlement,地表沉降,zh
+differential settlement,差异沉降,zh
+heave,隆起,zh
+surrounding rock,围岩,zh
+rock mass,岩体,zh
+intact rock,完整岩石,zh
+discontinuity,结构面（不连续面）,zh
+jointed rock mass,节理岩体,zh
+fault zone,断层破碎带,zh
+squeezing ground,挤压性围岩,zh
+rockburst,岩爆,zh
+spalling,剥落（片帮）,zh
+collapse,塌方,zh
+constitutive model,本构模型,zh
+constitutive relation,本构关系,zh
+yield criterion,屈服准则,zh
+Mohr-Coulomb,莫尔-库仑准则,zh
+Drucker-Prager,德鲁克-普拉格准则,zh
+Hoek-Brown,霍克-布朗准则,zh
+strain softening,应变软化,zh
+strain hardening,应变硬化,zh
+dilatancy,剪胀性,zh
+dilatancy angle,剪胀角,zh
+pore water pressure,孔隙水压力,zh
+excess pore water pressure,超孔隙水压力,zh
+effective stress,有效应力,zh
+total stress,总应力,zh
+shear strength,抗剪强度,zh
+undrained shear strength,不排水抗剪强度,zh
+cohesion,黏聚力,zh
+friction angle,内摩擦角,zh
+internal friction angle,内摩擦角,zh
+unconfined compressive strength,无侧限抗压强度,zh
+triaxial test,三轴试验,zh
+direct shear test,直剪试验,zh
+oedometer test,固结试验,zh
+standard penetration test,标准贯入试验（SPT）,zh
+cone penetration test,静力触探试验（CPT）,zh
+Young's modulus,弹性模量,zh
+elastic modulus,弹性模量,zh
+shear modulus,剪切模量,zh
+bulk modulus,体积模量,zh
+Poisson's ratio,泊松比,zh
+void ratio,孔隙比,zh
+porosity,孔隙率,zh
+degree of saturation,饱和度,zh
+permeability,渗透性,zh
+hydraulic conductivity,渗透系数,zh
+seepage,渗流,zh
+consolidation,固结,zh
+creep,蠕变,zh
+liquefaction,液化,zh
+cyclic loading,循环荷载,zh
 soil-structure interaction,土-结构相互作用,zh
 bearing capacity,承载力,zh
-consolidation,固结,zh
-seepage,渗流,zh
-full waveform inversion,全波形反演,zh
-wavefield modeling,波场正演模拟,zh
-forward modeling,正演模拟,zh
-receiver station,接收台站（检波器测点）,zh
-seismic record,地震记录,zh
-seismogram,地震波记录,zh
-P-wave,P波（纵波）,zh
-S-wave,S波（横波）,zh
-Rayleigh wave,瑞利面波,zh
-perfectly matched layer,完美匹配层（PML）,zh
-finite element method,有限元法,zh
-finite difference method,有限差分法,zh
-boundary condition,边界条件,zh
-discretization,离散化,zh
-shape function,形函数,zh
-dispersion,频散,zh
-attenuation,衰减,zh
+ultimate bearing capacity,极限承载力,zh
+earth pressure,土压力,zh
+active earth pressure,主动土压力,zh
+passive earth pressure,被动土压力,zh
+earth pressure at rest,静止土压力,zh
+retaining wall,挡土墙,zh
+diaphragm wall,地下连续墙,zh
+sheet pile wall,板桩墙,zh
+deep excavation,深基坑,zh
+foundation pit,基坑,zh
+pile foundation,桩基础,zh
+bored pile,钻孔灌注桩,zh
+friction pile,摩擦桩,zh
+end-bearing pile,端承桩,zh
+skin friction,桩侧摩阻力,zh
+pile cap,承台,zh
+raft foundation,筏板基础,zh
+slope stability,边坡稳定性,zh
+factor of safety,安全系数,zh
+slip surface,滑动面,zh
+landslide,滑坡,zh
 reinforced concrete,钢筋混凝土,zh
 prestressed concrete,预应力混凝土,zh
+ultra-high performance concrete,超高性能混凝土（UHPC）,zh
+fiber reinforced concrete,纤维增强混凝土,zh
+steel reinforcement,钢筋,zh
+rebar,钢筋,zh
+stirrup,箍筋,zh
+longitudinal reinforcement,纵筋,zh
+cover thickness,保护层厚度,zh
+anchorage length,锚固长度,zh
+bond-slip,粘结滑移,zh
+compressive strength,抗压强度,zh
+tensile strength,抗拉强度,zh
+flexural strength,抗弯强度,zh
 bending moment,弯矩,zh
 shear force,剪力,zh
 axial force,轴力,zh
+torsion,扭转,zh
+deflection,挠度,zh
+drift ratio,层间位移角,zh
+interstory drift,层间位移,zh
 buckling,屈曲失稳,zh
+local buckling,局部屈曲,zh
+lateral-torsional buckling,弯扭屈曲,zh
+stiffness,刚度,zh
 ductility,延性,zh
+energy dissipation,耗能,zh
+hysteretic behavior,滞回性能,zh
+plastic hinge,塑性铰,zh
+yield strength,屈服强度,zh
+ultimate strength,极限强度,zh
+residual strength,残余强度,zh
+fatigue,疲劳,zh
+crack propagation,裂缝扩展,zh
+fracture mechanics,断裂力学,zh
+composite beam,组合梁,zh
+shear connector,抗剪连接件,zh
+bolt connection,螺栓连接,zh
+weld,焊缝,zh
+truss,桁架,zh
+arch bridge,拱桥,zh
+cable-stayed bridge,斜拉桥,zh
+suspension bridge,悬索桥,zh
+box girder,箱梁,zh
+pier,桥墩,zh
+abutment,桥台,zh
+structural health monitoring,结构健康监测（SHM）,zh
+full waveform inversion,全波形反演,zh
+waveform inversion,波形反演,zh
+wavefield modeling,波场正演模拟,zh
+forward modeling,正演模拟,zh
+receiver station,接收台站（检波器测点）,zh
+geophone,检波器,zh
+seismic record,地震记录,zh
+seismogram,地震波记录,zh
+seismic wave,地震波,zh
+ground motion,地震动,zh
+peak ground acceleration,峰值地面加速度（PGA）,zh
+response spectrum,反应谱,zh
+time history analysis,时程分析,zh
+modal analysis,模态分析,zh
+natural frequency,自振频率,zh
+damping ratio,阻尼比,zh
+Rayleigh damping,瑞利阻尼,zh
+P-wave,P波（纵波）,zh
+S-wave,S波（横波）,zh
+Rayleigh wave,瑞利面波,zh
+Love wave,勒夫面波,zh
+surface wave,面波,zh
+body wave,体波,zh
+reflected wave,反射波,zh
+refracted wave,折射波,zh
+diffracted wave,绕射波,zh
+dispersion,频散,zh
+attenuation,衰减,zh
+impedance,波阻抗,zh
+perfectly matched layer,完美匹配层（PML）,zh
+absorbing boundary,吸收边界,zh
+finite element method,有限元法,zh
+finite difference method,有限差分法,zh
+discrete element method,离散元法,zh
+boundary element method,边界元法,zh
+mesh generation,网格划分,zh
+discretization,离散化,zh
+shape function,形函数,zh
+convergence,收敛性,zh
+boundary condition,边界条件,zh
+initial condition,初始条件,zh
+parametric study,参数分析,zh
+sensitivity analysis,敏感性分析,zh
+numerical simulation,数值模拟,zh
+field test,现场试验,zh
+in-situ test,原位试验,zh
+model test,模型试验,zh
+centrifuge test,离心机模型试验,zh
+shaking table test,振动台试验,zh
+strain gauge,应变片,zh
+inclinometer,测斜仪,zh
+extensometer,伸长计（位移计）,zh
+earth pressure cell,土压力盒,zh
+piezometer,孔隙水压力计,zh
+acoustic emission,声发射,zh
+ground penetrating radar,探地雷达（GPR）,zh
+non-destructive testing,无损检测,zh
+back analysis,反分析,zh
+inverse problem,反问题,zh
+objective function,目标函数,zh
+misfit function,误差泛函,zh
+gradient descent,梯度下降法,zh
+regularization,正则化,zh
