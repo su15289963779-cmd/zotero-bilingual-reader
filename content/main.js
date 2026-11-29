@@ -138,7 +138,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.5.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.7.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -154,7 +154,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.6.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.7.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {
@@ -281,7 +281,7 @@
           "--no-auto-extract-glossary",
           "--disable-rich-text-translate",
           "--min-text-length",
-          "15"
+          "28"
         );
         if (baseUrl) args.push("--ollama-host", baseUrl);
         if (model) args.push("--ollama-model", model);

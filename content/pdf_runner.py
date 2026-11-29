@@ -70,7 +70,7 @@ def _patch_ollama_and_cot() -> None:
             if msgs is None and len(args) > 1:
                 msgs = args[1]
             prompt_chars = _calc_prompt_chars(msgs)
-            opts["num_predict"] = min(max(256, int(prompt_chars * 1.2)), 1024)
+            opts["num_predict"] = min(max(220, int(prompt_chars * 1.1)), 900)
             opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 1536)
             opts["repeat_penalty"] = max(float(opts.get("repeat_penalty") or 0), 1.15)
             if opts.get("temperature") in (None, 0, 0.0):
@@ -150,10 +150,12 @@ def _patch_ollama_and_cot() -> None:
             if len(s) < 480 and (
                 re.match(r"^[A-Z][a-zA-Z\-]+,\s+[A-Z]\..*\(\d{4}\)\.", s)
                 or re.match(r"^\[\d+\]\s+[A-Z].*(?:19|20)\d{2}", s)
+                or re.search(r"\bpp?\.\s*\d+\s*[-–]\s*\d+", s)
+                or (len(s) < 120 and re.match(r"^[A-Z]\.\s+[A-Z][a-zA-Z\-]+\s+et\s+al\.?$", s))
             ):
                 return text
             prose_only = re.sub(r"\{v\d+\}|[\d\s\.,;:()\[\]\-+=/*%<>'\"]+", "", s)
-            if len(prose_only) < 6:
+            if len(prose_only) < 8:
                 return text
             return _orig_ollama_do_translate(self, text, rate_limit_params)
 
