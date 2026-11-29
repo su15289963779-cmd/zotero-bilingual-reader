@@ -109,6 +109,15 @@ def _patch_ollama_and_cot() -> None:
         def _clean_cot_content(self, content: str) -> str:
             cleaned = re.sub(r"<think>[\s\S]*?</think>", "", content or "", flags=re.I)
             cleaned = re.sub(r"</?think>", "", cleaned, flags=re.I)
+            cleaned = re.sub(r"<\s*style\b[^>]*/\s*>", "", cleaned, flags=re.I)
+            if "--disable-rich-text-translate" in sys.argv:
+                cleaned = re.sub(r"<\s*/?\s*style\b[^>]*>", "", cleaned, flags=re.I)
+            cleaned = re.sub(
+                r"<\s*/?\s*(?:b|i|em|strong|u|span|br|p)\b[^>]*>",
+                "",
+                cleaned,
+                flags=re.I,
+            )
             return cleaned.strip()
 
         BaseTranslator._remove_cot_content = _clean_cot_content

@@ -117,7 +117,7 @@
   const ACADEMIC_SYSTEM_PROMPT =
     "你是专业学术论文翻译专家。请将英文准确、自然、流畅地翻译为地道学术中文，杜绝生硬直译与翻译腔。" +
     "1）严格保持全文术语一致与上下文语义连贯；若当前片段位于栏尾或页尾、句子尚未结束，或承接上栏/上页未完的半句，请自然衔接语法与语义，切勿擅自补写多余句号或编造缺失内容；" +
-    "2）严格原样保留所有公式占位符（如 {v0}、{v1}）、样式标签（<style ...>...</style>）、变量符号、图表编号与参考文献标注，并将其融入通顺的中文语序中。";
+    "2）严格原样保留所有公式占位符（如 {v0}、{v1}）、变量符号、图表编号与参考文献标注，并将其融入通顺的中文语序中，切勿输出任何 HTML 或 XML 标签（如 <b>、<style>）。";
 
   const state = {
     pluginID: null,
@@ -137,7 +137,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.1.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.2.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -259,7 +259,7 @@
         isLlm = true;
         break;
       case "ollama":
-        args.push("--ollama", "--no-auto-extract-glossary");
+        args.push("--ollama", "--no-auto-extract-glossary", "--disable-rich-text-translate");
         if (baseUrl) args.push("--ollama-host", baseUrl);
         if (model) args.push("--ollama-model", model);
         isLlm = true;
