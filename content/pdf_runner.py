@@ -82,7 +82,7 @@ def _patch_ollama_and_cot() -> None:
                 kwargs["think"] = False
                 added_think = True
             if kwargs.get("keep_alive") is None:
-                kwargs["keep_alive"] = "30m"
+                kwargs["keep_alive"] = "5m"
 
             try:
                 return orig_chat(self, *args, **kwargs)
