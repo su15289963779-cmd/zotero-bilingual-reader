@@ -181,6 +181,16 @@
               "strict_max_version": "11.*"
             }
           }
+        },
+        {
+          "version": "1.4.2",
+          "update_link": "https://github.com/su15289963779-cmd/zotero-bilingual-reader/releases/download/v1.4.2/zotero-bilingual-reader.xpi",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "7.0",
+              "strict_max_version": "11.*"
+            }
+          }
         }
       ]
     }

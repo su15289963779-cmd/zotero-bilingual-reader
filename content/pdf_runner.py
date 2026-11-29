@@ -59,7 +59,7 @@ def _patch_ollama_and_cot() -> None:
         orig_chat = ollama.Client.chat
 
         def _safe_init(self, host: str | None = None, **kwargs):
-            kwargs.setdefault("timeout", 90.0)
+            kwargs.setdefault("timeout", 60.0)
             if _is_private_or_local_host(host):
                 kwargs.setdefault("trust_env", False)
             return orig_init(self, host=host, **kwargs)
@@ -128,6 +128,7 @@ def _patch_ollama_and_cot() -> None:
         from pdf2zh_next.translator.translator_impl.ollama import OllamaTranslator
 
         _orig_ollama_do_translate = OllamaTranslator.do_translate
+        _orig_ollama_do_llm = OllamaTranslator.do_llm_translate
 
         def _compact_prompt(self, text: str):
             return [
@@ -143,26 +144,41 @@ def _patch_ollama_and_cot() -> None:
                 }
             ]
 
-        def _smart_ollama_do_translate(self, text, rate_limit_params: dict = None) -> str:
+        def _should_skip_text(text: str) -> bool:
             s = (text or "").strip()
             if not s:
-                return text
+                return True
             if re.match(r"^(?:https?://|doi:\s*|E-?mail:|©\s*\d{4})", s, re.I) and len(s) < 160:
-                return text
+                return True
             if len(s) < 480 and (
                 re.match(r"^[A-Z][a-zA-Z\-]+,\s+[A-Z]\..*\(\d{4}\)\.", s)
                 or re.match(r"^\[\d+\]\s+[A-Z].*(?:19|20)\d{2}", s)
                 or re.search(r"\bpp?\.\s*\d+\s*[-–]\s*\d+", s)
                 or (len(s) < 120 and re.match(r"^[A-Z]\.\s+[A-Z][a-zA-Z\-]+\s+et\s+al\.?$", s))
             ):
-                return text
+                return True
             prose_only = re.sub(r"\{v\d+\}|[\d\s\.,;:()\[\]\-+=/*%<>'\"]+", "", s)
-            if len(prose_only) < 8:
+            return len(prose_only) < 8
+
+        def _smart_ollama_do_translate(self, text, rate_limit_params: dict = None) -> str:
+            if _should_skip_text(text):
                 return text
-            return _orig_ollama_do_translate(self, text, rate_limit_params)
+            try:
+                return _orig_ollama_do_translate(self, text, rate_limit_params)
+            except Exception:
+                return text
+
+        def _safe_ollama_do_llm(self, text, rate_limit_params: dict = None):
+            if text is None:
+                return None
+            try:
+                return _orig_ollama_do_llm(self, text, rate_limit_params)
+            except Exception:
+                return text
 
         OllamaTranslator.prompt = _compact_prompt
         OllamaTranslator.do_translate = _smart_ollama_do_translate
+        OllamaTranslator.do_llm_translate = _safe_ollama_do_llm
     except ImportError:
         pass
 

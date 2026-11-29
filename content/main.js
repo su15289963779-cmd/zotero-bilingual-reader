@@ -125,7 +125,10 @@
     rootURI: null,
     menuID: null,
     prefPaneID: null,
-    inFlight: new Map(), // sourceItemID -> Promise<Zotero.Item>
+    inFlight: new Map(), // sourceItemID -> { promise, listeners, lastPct, lastMsg }
+    queueTail: Promise.resolve(),
+    activeCount: 0,
+    activeTitle: "",
     sessions: new WeakMap(), // reader -> session controller
     notifierID: null,
   };
@@ -138,7 +141,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.0.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.2.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -154,7 +157,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.4.0.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.4.2.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {
@@ -601,8 +604,11 @@
     const entry = {
       promise: null,
       listeners: progressListeners,
-      lastPct: 5,
-      lastMsg: "正在启动翻译引擎...",
+      lastPct: state.activeCount > 0 ? 0 : 5,
+      lastMsg:
+        state.activeCount > 0
+          ? `排队等待中，当前正在翻译《${state.activeTitle || "另一篇文献"}》...`
+          : "正在启动翻译引擎...",
     };
     const notify = (pct, text) => {
       if (pct !== null && pct !== undefined) entry.lastPct = pct;
@@ -614,16 +620,30 @@
       }
     };
 
-    const promise = (async () => {
+    const runQueued = async () => {
       if (!forceRetranslate) {
         const cached = await findTranslatedAttachment(sourceItem);
         if (cached) return cached;
       }
-      return await runTranslation(sourceItem, notify, forceRetranslate);
-    })();
+      state.activeCount++;
+      state.activeTitle = getStem(sourceItem.getField("title"));
+      try {
+        notify(5, "正在启动翻译引擎...");
+        return await runTranslation(sourceItem, notify, forceRetranslate);
+      } finally {
+        state.activeCount = Math.max(0, state.activeCount - 1);
+        if (state.activeCount === 0) state.activeTitle = "";
+      }
+    };
+
+    const promise = state.queueTail.then(runQueued, runQueued);
+    state.queueTail = promise.catch(() => {});
 
     entry.promise = promise;
     state.inFlight.set(key, entry);
+    if (state.activeCount > 0) {
+      notify(entry.lastPct, entry.lastMsg);
+    }
     promise.finally(() => {
       state.inFlight.delete(key);
     });
