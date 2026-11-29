@@ -138,7 +138,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.8.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.0.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -154,7 +154,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.8.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.4.0.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {
@@ -514,11 +514,25 @@
         }
       }
       const existing = await findTranslatedAttachment(sourceItem);
+      let zhTitle = "";
+      if (getPref("autoTranslateTitle", true) && sourceItem.parentItemID) {
+        try {
+          const parent = await Zotero.Items.getAsync(sourceItem.parentItemID);
+          if (parent) {
+            zhTitle = await translateItemTitle(parent);
+          }
+        } catch (err) {
+          Zotero.logError(err);
+        }
+      }
+      const displayAttTitle = zhTitle ? `${zhTitle} [中文译文]` : `${baseTitle} [中文译文]`;
+
       if (existing && existing.id !== sourceItem.id) {
         // Replace existing attachment file in place so Zotero library stays clean
         const existingPath = await existing.getFilePathAsync();
         if (existingPath) {
           await IOUtils.copy(monoPdfPath, existingPath);
+          if (zhTitle) existing.setField("title", displayAttTitle);
           await existing.saveTx();
           return existing;
         }
@@ -528,7 +542,7 @@
         file: monoPdfPath,
         parentItemID: sourceItem.parentItemID || undefined,
         libraryID: sourceItem.libraryID,
-        title: `${baseTitle} [中文译文]`,
+        title: displayAttTitle,
         fileBaseName: `${baseTitle}_中文译文`,
         contentType: "application/pdf",
       });
@@ -1474,6 +1488,198 @@
     }
   }
 
+  function getOriginalTitleFromItem(item) {
+    const extra = String(item.getField("extra") || "");
+    const m = extra.match(/^zbt-orig-title:\s*(.+)$/m);
+    if (m && m[1].trim()) return m[1].trim();
+    const cur = String(item.getField("title") || "").trim();
+    return cur.replace(/^\[[^\]]+\]\s+/, "");
+  }
+
+  function upsertExtraOrigTitle(item, origTitle) {
+    const extra = String(item.getField("extra") || "");
+    if (/^zbt-orig-title:/m.test(extra)) return;
+    const next = extra.trim() ? `${extra.trim()}\nzbt-orig-title: ${origTitle}` : `zbt-orig-title: ${origTitle}`;
+    item.setField("extra", next);
+  }
+
+  function removeExtraOrigTitle(item) {
+    const extra = String(item.getField("extra") || "");
+    const lines = extra.split(/\r?\n/).filter((ln) => !/^zbt-orig-title:/i.test(ln.trim()));
+    item.setField("extra", lines.join("\n").trim());
+  }
+
+  async function translateTitleViaRunner(rawTitle) {
+    let exePath = null;
+    try {
+      exePath = await resolveExecutablePath();
+    } catch {}
+    const pyPath = await resolvePythonPath(exePath);
+    const runnerPath = await ensurePdfRunnerScript();
+
+    const engine = String(getPref("engine", "bing") || "bing").trim();
+    const langIn = String(getPref("langIn", "en") || "en").trim();
+    const langOut = String(getPref("langOut", "zh") || "zh").trim();
+    const apiKey = String(getPref("apiKey", "") || "").trim();
+    const baseUrl = String(getPref("apiBaseUrl", "") || "").trim();
+    const model = String(getPref("apiModel", "") || "").trim();
+
+    const cliArgs = [
+      runnerPath,
+      "--translate-title",
+      rawTitle,
+      "--engine",
+      engine,
+      "--lang-in",
+      langIn,
+      "--lang-out",
+      langOut,
+    ];
+    if (baseUrl) cliArgs.push("--base-url", baseUrl);
+    if (apiKey) cliArgs.push("--api-key", apiKey);
+    if (model) cliArgs.push("--model", model);
+
+    const proc = await Subprocess.call({
+      command: pyPath,
+      arguments: cliArgs,
+      stderr: "stdout",
+      environmentAppend: true,
+      environment: {
+        PYTHONIOENCODING: "utf-8",
+        PYTHONUTF8: "1",
+        NO_PROXY: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12",
+        no_proxy: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12",
+      },
+    });
+    let out = "";
+    let chunk;
+    while ((chunk = await proc.stdout.readString())) out += chunk;
+    const { exitCode } = await proc.wait();
+    if (exitCode !== 0) {
+      throw new Error(`标题翻译失败 (${exitCode}): ${out.trim()}`);
+    }
+    const lines = out.trim().split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    return lines[lines.length - 1] || "";
+  }
+
+  async function translateItemTitle(item) {
+    if (!item || !item.isRegularItem?.()) return "";
+    const origTitle = getOriginalTitleFromItem(item);
+    if (!origTitle) return "";
+    const zhTitle = await translateTitleViaRunner(origTitle);
+    if (!zhTitle) return "";
+
+    upsertExtraOrigTitle(item, origTitle);
+    try {
+      item.setField("shortTitle", zhTitle);
+    } catch {}
+    const mode = String(getPref("titleDisplayMode", "bilingual") || "bilingual");
+    if (mode === "bilingual") {
+      item.setField("title", `[${zhTitle}] ${origTitle}`);
+    } else if (mode === "replace") {
+      item.setField("title", zhTitle);
+    } else if (mode === "shortTitle") {
+      item.setField("title", origTitle);
+    }
+    await item.saveTx();
+
+    // Also rename any translated PDF child attachment for clarity
+    const attIDs = item.getAttachments();
+    const atts = await Zotero.Items.getAsync(attIDs);
+    for (const att of atts) {
+      if (att && isTranslationAttachment(att)) {
+        const curName = String(att.getField("title") || "");
+        if (!curName.endsWith("[双语对照]")) {
+          att.setField("title", `${zhTitle} [中文译文]`);
+          await att.saveTx();
+        }
+      }
+    }
+    return zhTitle;
+  }
+
+  async function restoreItemTitle(item) {
+    if (!item || !item.isRegularItem?.()) return false;
+    const origTitle = getOriginalTitleFromItem(item);
+    if (!origTitle) return false;
+    item.setField("title", origTitle);
+    removeExtraOrigTitle(item);
+    await item.saveTx();
+    return true;
+  }
+
+  async function translateSelectedTitles() {
+    const win = Zotero.getMainWindows()?.[0];
+    const selected = win?.ZoteroPane?.getSelectedItems?.() || [];
+    const regularItems = [];
+    const seen = new Set();
+    for (const it of selected) {
+      const target = it.isRegularItem?.()
+        ? it
+        : it.parentItemID
+          ? await Zotero.Items.getAsync(it.parentItemID)
+          : null;
+      if (target && target.isRegularItem?.() && !seen.has(target.id)) {
+        seen.add(target.id);
+        regularItems.push(target);
+      }
+    }
+    if (!regularItems.length) {
+      win?.alert("请先选中至少一篇文献条目。");
+      return;
+    }
+
+    const pw = new Zotero.ProgressWindow();
+    pw.changeHeadline("翻译条目标题为中文");
+    const itemProg = new pw.ItemProgress(null, `正在翻译 ${regularItems.length} 篇标题...`);
+    pw.show();
+
+    let done = 0;
+    let lastError = null;
+    for (const it of regularItems) {
+      try {
+        await translateItemTitle(it);
+        done++;
+        itemProg.setProgress(Math.round((done / regularItems.length) * 100));
+        itemProg.setText(`已完成 ${done}/${regularItems.length} 篇标题`);
+      } catch (err) {
+        lastError = err;
+        Zotero.logError(err);
+      }
+    }
+    if (lastError) {
+      itemProg.setText(`完成 ${done}/${regularItems.length} 篇，部分失败：${lastError.message}`);
+      pw.startCloseTimer(5000);
+    } else {
+      itemProg.setText(`已全部翻译为中文标题（共 ${done} 篇）`);
+      pw.startCloseTimer(2500);
+    }
+  }
+
+  async function restoreSelectedTitles() {
+    const win = Zotero.getMainWindows()?.[0];
+    const selected = win?.ZoteroPane?.getSelectedItems?.() || [];
+    const seen = new Set();
+    let count = 0;
+    for (const it of selected) {
+      const target = it.isRegularItem?.()
+        ? it
+        : it.parentItemID
+          ? await Zotero.Items.getAsync(it.parentItemID)
+          : null;
+      if (target && target.isRegularItem?.() && !seen.has(target.id)) {
+        seen.add(target.id);
+        if (await restoreItemTitle(target)) count++;
+      }
+    }
+    const pw = new Zotero.ProgressWindow();
+    pw.changeHeadline("恢复原英文标题");
+    const itemProg = new pw.ItemProgress(null, `已恢复 ${count} 篇条目的原英文标题`);
+    itemProg.setProgress(100);
+    pw.show();
+    pw.startCloseTimer(2500);
+  }
+
   async function translateSelectedLibraryItems(forceRetranslate = false) {
     const win = Zotero.getMainWindows()?.[0];
     const items = win?.ZoteroPane?.getSelectedItems?.() || [];
@@ -1567,6 +1773,18 @@
             icon: rootURI + "content/icons/icon.svg",
             onCommand: () => translateSelectedLibraryItems(true),
           },
+          {
+            menuType: "menuitem",
+            l10nID: "bilingual-reader-menu-translate-title",
+            icon: rootURI + "content/icons/icon.svg",
+            onCommand: () => translateSelectedTitles(),
+          },
+          {
+            menuType: "menuitem",
+            l10nID: "bilingual-reader-menu-restore-title",
+            icon: rootURI + "content/icons/icon.svg",
+            onCommand: () => restoreSelectedTitles(),
+          },
         ],
       });
 
@@ -1606,6 +1824,8 @@
       bindPrefInput(doc, "zbt-pref-autoopen", "autoOpenSplit", true);
       bindPrefInput(doc, "zbt-pref-sync", "syncScroll", true);
       bindPrefInput(doc, "zbt-pref-dual", "saveDualPdf", true);
+      bindPrefInput(doc, "zbt-pref-titlemode", "titleDisplayMode");
+      bindPrefInput(doc, "zbt-pref-autotitle", "autoTranslateTitle", true);
       bindPrefInput(doc, "zbt-pref-exe", "executablePath");
 
       const engineSel = doc.getElementById("zbt-pref-engine");

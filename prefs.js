@@ -6,6 +6,8 @@ pref("extensions.zotero.bilingualReader.autoOpenSplit", true);
 pref("extensions.zotero.bilingualReader.syncScroll", true);
 pref("extensions.zotero.bilingualReader.splitMode", "left-right");
 pref("extensions.zotero.bilingualReader.saveDualPdf", false);
+pref("extensions.zotero.bilingualReader.autoTranslateTitle", true);
+pref("extensions.zotero.bilingualReader.titleDisplayMode", "bilingual");
 pref("extensions.zotero.bilingualReader.qps", 4);
 pref("extensions.zotero.bilingualReader.customPrompt", "");
 pref("extensions.zotero.bilingualReader.apiKey", "");

@@ -129,6 +129,20 @@
         <html:input id="zbt-pref-dual" type="checkbox" preference="extensions.zotero.bilingualReader.saveDualPdf" />
         <html:label for="zbt-pref-dual">同时在条目下保存双语交替版 PDF（默认仅保存纯中文保留排版版）</html:label>
       </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:label class="zbt-pref-label" for="zbt-pref-titlemode">文献列表中文标题</html:label>
+        <html:select id="zbt-pref-titlemode" class="zbt-pref-input" preference="extensions.zotero.bilingualReader.titleDisplayMode">
+          <html:option value="bilingual">双语标题（[中文题目] 原英文标题，推荐直接可见）</html:option>
+          <html:option value="shortTitle">仅写入「短标题」列（不改主标题，完全不影响引用）</html:option>
+          <html:option value="replace">仅显示中文题目（原英文自动备份，可随时右键还原）</html:option>
+        </html:select>
+      </html:div>
+
+      <html:div class="zbt-pref-row">
+        <html:input id="zbt-pref-autotitle" type="checkbox" preference="extensions.zotero.bilingualReader.autoTranslateTitle" />
+        <html:label for="zbt-pref-autotitle">翻译 PDF 时自动翻译条目标题并重命名「[中文译文]」附件</html:label>
+      </html:div>
     </vbox>
   </groupbox>
 
