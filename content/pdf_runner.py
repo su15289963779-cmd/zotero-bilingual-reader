@@ -70,8 +70,8 @@ def _patch_ollama_and_cot() -> None:
             if msgs is None and len(args) > 1:
                 msgs = args[1]
             prompt_chars = _calc_prompt_chars(msgs)
-            opts["num_predict"] = min(max(512, int(prompt_chars * 1.8)), 2048)
-            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 4096)
+            opts["num_predict"] = min(max(384, int(prompt_chars * 1.4)), 1280)
+            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 2048)
             opts["repeat_penalty"] = max(float(opts.get("repeat_penalty") or 0), 1.15)
             if opts.get("temperature") in (None, 0, 0.0):
                 opts["temperature"] = 0.15
@@ -121,6 +121,38 @@ def _patch_ollama_and_cot() -> None:
             return cleaned.strip()
 
         BaseTranslator._remove_cot_content = _clean_cot_content
+    except ImportError:
+        pass
+
+    try:
+        from pdf2zh_next.translator.translator_impl.ollama import OllamaTranslator
+
+        _orig_ollama_do_translate = OllamaTranslator.do_translate
+
+        def _compact_prompt(self, text: str):
+            return [
+                {
+                    "role": "user",
+                    "content": (
+                        f"Translate into fluent {self.lang_out}; keep {{v0}} placeholders intact; "
+                        f"output translation only:\n\n{text}"
+                    ),
+                }
+            ]
+
+        def _smart_ollama_do_translate(self, text, rate_limit_params: dict = None) -> str:
+            s = (text or "").strip()
+            if not s:
+                return text
+            if re.match(r"^(?:https?://|doi:\s*|E-?mail:|©\s*\d{4})", s, re.I) and len(s) < 160:
+                return text
+            prose_only = re.sub(r"\{v\d+\}|[\d\s\.,;:()\[\]\-+=/*%<>'\"]+", "", s)
+            if len(prose_only) < 6:
+                return text
+            return _orig_ollama_do_translate(self, text, rate_limit_params)
+
+        OllamaTranslator.prompt = _compact_prompt
+        OllamaTranslator.do_translate = _smart_ollama_do_translate
     except ImportError:
         pass
 

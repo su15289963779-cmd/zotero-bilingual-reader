@@ -137,7 +137,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.3.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.4.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
