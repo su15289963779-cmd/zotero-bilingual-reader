@@ -141,7 +141,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.2.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.3.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -462,8 +462,9 @@
 
           for (const [re, label] of STAGE_LABELS) {
             if (re.test(trimmed)) {
-              const stepMatch = trimmed.match(/\b(\d+\/\d+)\b/);
-              nextMsg = stepMatch ? `${label} (${stepMatch[1]})...` : `${label}...`;
+              const allSteps = [...trimmed.matchAll(/\b(\d+\/\d+)\b/g)].map((m) => m[1]);
+              const stepText = allSteps.length ? allSteps[allSteps.length - 1] : null;
+              nextMsg = stepText ? `${label} (${stepText})...` : `${label}...`;
               break;
             }
           }

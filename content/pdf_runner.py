@@ -127,8 +127,8 @@ def _patch_ollama_and_cot() -> None:
     try:
         from pdf2zh_next.translator.translator_impl.ollama import OllamaTranslator
 
-        _orig_ollama_do_translate = OllamaTranslator.do_translate
-        _orig_ollama_do_llm = OllamaTranslator.do_llm_translate
+        _orig_ollama_do_translate = getattr(OllamaTranslator.do_translate, "__wrapped__", OllamaTranslator.do_translate)
+        _orig_ollama_do_llm = getattr(OllamaTranslator.do_llm_translate, "__wrapped__", OllamaTranslator.do_llm_translate)
 
         def _compact_prompt(self, text: str):
             return [
@@ -163,18 +163,26 @@ def _patch_ollama_and_cot() -> None:
         def _smart_ollama_do_translate(self, text, rate_limit_params: dict = None) -> str:
             if _should_skip_text(text):
                 return text
-            try:
-                return _orig_ollama_do_translate(self, text, rate_limit_params)
-            except Exception:
-                return text
+            for attempt in range(2):
+                try:
+                    return _orig_ollama_do_translate(self, text, rate_limit_params)
+                except Exception:
+                    if attempt == 0:
+                        continue
+                    return text
+            return text
 
         def _safe_ollama_do_llm(self, text, rate_limit_params: dict = None):
             if text is None:
                 return None
-            try:
-                return _orig_ollama_do_llm(self, text, rate_limit_params)
-            except Exception:
-                return text
+            for attempt in range(2):
+                try:
+                    return _orig_ollama_do_llm(self, text, rate_limit_params)
+                except Exception:
+                    if attempt == 0:
+                        continue
+                    return text
+            return text
 
         OllamaTranslator.prompt = _compact_prompt
         OllamaTranslator.do_translate = _smart_ollama_do_translate
