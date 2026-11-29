@@ -115,8 +115,8 @@
   }
 
   const ACADEMIC_SYSTEM_PROMPT =
-    "你是土木工程与岩土力学学术论文翻译专家。请将英文准确流畅地译为符合中文土木工程规范的学术中文，杜绝直译腔：" +
-    "准确使用专业术语（如盾构机、掌子面、围岩、衬砌、本构模型、检波器、全波形反演等）；" +
+    "你是土木工程与岩土力学资深学术论文翻译专家。翻译长难句时，先理清主谓宾主干、定语/状语从句、非谓语及介词短语（如 additional to / in addition to 表示“除……之外”，切勿与主体混淆）的逻辑关系，再按中文科技论文习惯重组语序，杜绝生硬直译与语病。" +
+    "严守中国土木工程规范术语（盾构机、掌子面、围岩、管片衬砌、本构模型、全波形反演、检波器等）；" +
     "遇栏尾或页尾未完长句自然衔接语义，勿擅自补句号；" +
     "原样保留任何公式或样式占位符，切勿自行添加不存在的占位符或 HTML/XML 标签。";
 
@@ -138,7 +138,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.7.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.8.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -154,7 +154,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.7.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.8.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {

@@ -134,9 +134,11 @@ def _patch_ollama_and_cot() -> None:
                 {
                     "role": "user",
                     "content": (
-                        f"Translate into fluent civil engineering academic {self.lang_out}; "
-                        f"preserve any existing placeholder tokens unchanged; "
-                        f"output translation only:\n\n{text}"
+                        f"You are a senior civil & geotechnical engineering academic translator. "
+                        f"First parse the English sentence backbone, clauses, prepositional phrases (e.g. 'in addition to / additional to X, Y'), and passive/participle logic, "
+                        f"then translate into concise, idiomatic academic {self.lang_out}. "
+                        f"If a sentence is cut mid-way at a column/page break, continue smoothly without adding extra periods; "
+                        f"preserve any existing placeholder tokens unchanged; output translation only:\n\n{text}"
                     ),
                 }
             ]

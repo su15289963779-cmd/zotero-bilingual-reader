@@ -7,184 +7,387 @@ shield tail,盾尾,zh
 shield machine,盾构机,zh
 earth pressure balance,土压平衡,zh
 slurry shield,泥水盾构,zh
+mixshield,泥水平衡盾构,zh
 cutterhead,刀盘,zh
 disc cutter,滚刀,zh
+scraper,刮刀,zh
 tunnel face,掌子面,zh
 excavation face,开挖掌子面,zh
+heading face,掘进工作面,zh
 face stability,掌子面稳定性,zh
+face support pressure,掌子面支护压力,zh
 segmental lining,管片衬砌,zh
 precast segment,预制管片,zh
 tunnel lining,隧道衬砌,zh
 primary lining,初期支护,zh
 secondary lining,二次衬砌,zh
 lining,衬砌,zh
+ring joint,环缝,zh
+longitudinal joint,纵缝,zh
+bolt hole,螺栓孔,zh
+sealing gasket,密封垫,zh
+waterproofing,防水层,zh
 shotcrete,喷射混凝土,zh
+fiber-reinforced shotcrete,钢纤维喷射混凝土,zh
 rock bolt,锚杆,zh
+grouted rock bolt,注浆锚杆,zh
 anchor cable,锚索,zh
+prestressed anchor,预应力锚索,zh
 steel arch,钢拱架,zh
+lattice girder,格栅钢架,zh
 pipe roofing,管棚支护,zh
 forepoling,超前小导管支护,zh
+umbrella arch,管棚拱,zh
 grouting,注浆,zh
 tail void grouting,壁后注浆,zh
 synchronous grouting,同步注浆,zh
+secondary grouting,二次补强注浆,zh
+grout pressure,注浆压力,zh
 overburden,上覆岩土层,zh
+overburden thickness,覆土厚度,zh
 cover-to-diameter ratio,覆跨比（埋深径比）,zh
+burial depth,埋深,zh
+shallow tunnel,浅埋隧道,zh
+deep-buried tunnel,深埋隧道,zh
 crown,拱顶,zh
 invert,仰拱,zh
 springline,拱腰,zh
+haunch,拱肩,zh
+arch foot,拱脚,zh
 sidewall,边墙,zh
 cross passage,联络通道,zh
 working shaft,工作井,zh
 launching shaft,始发井,zh
 receiving shaft,接收井,zh
+portal,洞门,zh
 thrust force,推力,zh
 jacking force,顶推力,zh
 advance rate,掘进速度,zh
+penetration rate,贯入度,zh
 torque,扭矩,zh
 chamber pressure,土仓压力,zh
 mucking,出渣,zh
+overcut,超挖,zh
+underbreak,欠挖,zh
 ground loss,地层损失,zh
 volume loss,地层损失率,zh
 settlement trough,沉降槽,zh
 ground settlement,地层沉降,zh
 surface settlement,地表沉降,zh
+subsurface settlement,深层土体沉降,zh
 differential settlement,差异沉降,zh
 heave,隆起,zh
+uplift,上浮,zh
 surrounding rock,围岩,zh
 rock mass,岩体,zh
 intact rock,完整岩石,zh
 discontinuity,结构面（不连续面）,zh
 jointed rock mass,节理岩体,zh
+bedding plane,层面,zh
+foliation,片理,zh
 fault zone,断层破碎带,zh
+shear zone,剪切带,zh
+karst cave,岩溶溶洞,zh
+water inrush,突涌水,zh
+mud inrush,突泥涌水,zh
 squeezing ground,挤压性围岩,zh
+swelling rock,膨胀性围岩,zh
 rockburst,岩爆,zh
 spalling,剥落（片帮）,zh
 collapse,塌方,zh
+arch effect,土拱效应,zh
+stress redistribution,应力重分布,zh
+excavation damaged zone,开挖损伤区（EDZ）,zh
+plastic zone,塑性区,zh
+convergence-confinement,收敛-约束法,zh
 constitutive model,本构模型,zh
 constitutive relation,本构关系,zh
 yield criterion,屈服准则,zh
+yield surface,屈服面,zh
+failure envelope,破坏包络线,zh
 Mohr-Coulomb,莫尔-库仑准则,zh
 Drucker-Prager,德鲁克-普拉格准则,zh
 Hoek-Brown,霍克-布朗准则,zh
+Cam-Clay,剑桥模型,zh
+Modified Cam-Clay,修正剑桥模型,zh
+hardening soil,硬化土模型（HS）,zh
 strain softening,应变软化,zh
 strain hardening,应变硬化,zh
+work hardening,加工硬化,zh
+elasto-plastic,弹塑性,zh
+visco-elastic,黏弹性,zh
+visco-plastic,黏塑性,zh
+anisotropy,各向异性,zh
+isotropy,各向同性,zh
+heterogeneity,非均质性,zh
 dilatancy,剪胀性,zh
 dilatancy angle,剪胀角,zh
+contractancy,剪缩性,zh
 pore water pressure,孔隙水压力,zh
 excess pore water pressure,超孔隙水压力,zh
+suction,基质吸力,zh
+unsaturated soil,非饱和土,zh
+saturated soil,饱和土,zh
 effective stress,有效应力,zh
 total stress,总应力,zh
+principal stress,主应力,zh
+deviatoric stress,偏应力,zh
+mean effective stress,平均有效应力,zh
 shear strength,抗剪强度,zh
 undrained shear strength,不排水抗剪强度,zh
+drained shear strength,排水抗剪强度,zh
 cohesion,黏聚力,zh
+effective cohesion,有效黏聚力,zh
 friction angle,内摩擦角,zh
 internal friction angle,内摩擦角,zh
+residual friction angle,残余内摩擦角,zh
+tensile strength,抗拉强度,zh
+compressive strength,抗压强度,zh
 unconfined compressive strength,无侧限抗压强度,zh
 triaxial test,三轴试验,zh
+consolidated undrained,固结不排水（CU）,zh
+consolidated drained,固结排水（CD）,zh
+unconsolidated undrained,不固结不排水（UU）,zh
 direct shear test,直剪试验,zh
-oedometer test,固结试验,zh
+ring shear test,环剪试验,zh
+oedometer test,固结压缩试验,zh
 standard penetration test,标准贯入试验（SPT）,zh
 cone penetration test,静力触探试验（CPT）,zh
+vane shear test,十字板剪切试验,zh
+pressuremeter test,旁压试验,zh
 Young's modulus,弹性模量,zh
 elastic modulus,弹性模量,zh
+secant modulus,割线模量,zh
+tangent modulus,切线模量,zh
+constrained modulus,侧限压缩模量,zh
+resilient modulus,回弹模量,zh
 shear modulus,剪切模量,zh
 bulk modulus,体积模量,zh
 Poisson's ratio,泊松比,zh
+compression index,压缩指数,zh
+recompression index,再压缩指数,zh
 void ratio,孔隙比,zh
 porosity,孔隙率,zh
+specific gravity,土粒比重,zh
+unit weight,重度,zh
+dry density,干密度,zh
+water content,含水率,zh
+liquid limit,液限,zh
+plastic limit,塑限,zh
+plasticity index,塑性指数,zh
+liquidity index,液性指数,zh
+relative density,相对密实度,zh
 degree of saturation,饱和度,zh
 permeability,渗透性,zh
 hydraulic conductivity,渗透系数,zh
+hydraulic gradient,水力梯度,zh
 seepage,渗流,zh
+piping,管涌,zh
+internal erosion,潜蚀,zh
 consolidation,固结,zh
+primary consolidation,主固结,zh
+secondary consolidation,次固结,zh
+preconsolidation pressure,先期固结压力,zh
+overconsolidation ratio,超固结比（OCR）,zh
 creep,蠕变,zh
+stress relaxation,应力松弛,zh
 liquefaction,液化,zh
+cyclic mobility,循环流动性,zh
 cyclic loading,循环荷载,zh
 soil-structure interaction,土-结构相互作用,zh
 bearing capacity,承载力,zh
 ultimate bearing capacity,极限承载力,zh
+allowable bearing capacity,容许承载力,zh
 earth pressure,土压力,zh
 active earth pressure,主动土压力,zh
 passive earth pressure,被动土压力,zh
 earth pressure at rest,静止土压力,zh
 retaining wall,挡土墙,zh
+gravity retaining wall,重力式挡土墙,zh
+cantilever retaining wall,悬臂式挡土墙,zh
 diaphragm wall,地下连续墙,zh
+secant pile wall,咬合桩墙,zh
+soldier pile wall,排桩支护,zh
 sheet pile wall,板桩墙,zh
+soil nail,土钉,zh
+strut,内支撑,zh
+wale,围檩,zh
 deep excavation,深基坑,zh
 foundation pit,基坑,zh
+dewatering,基坑降水,zh
+cutoff wall,止水帷幕,zh
 pile foundation,桩基础,zh
 bored pile,钻孔灌注桩,zh
+driven pile,打入桩,zh
+precast pile,预制桩,zh
+micropile,微型桩,zh
 friction pile,摩擦桩,zh
 end-bearing pile,端承桩,zh
 skin friction,桩侧摩阻力,zh
+tip resistance,桩端阻力,zh
+negative skin friction,负摩阻力,zh
 pile cap,承台,zh
 raft foundation,筏板基础,zh
+piled raft foundation,桩筏基础,zh
+shallow foundation,浅基础,zh
+strip footing,条形基础,zh
 slope stability,边坡稳定性,zh
 factor of safety,安全系数,zh
 slip surface,滑动面,zh
+critical slip surface,临界滑动面,zh
+limit equilibrium method,极限平衡法,zh
+strength reduction method,强度折减法,zh
 landslide,滑坡,zh
+debris flow,泥石流,zh
+rockfall,崩塌落石,zh
+reinforcement,加筋（配筋）,zh
+geosynthetics,土工合成材料,zh
+geogrid,土工格栅,zh
+geotextile,土工织物,zh
+geomembrane,土工膜,zh
+subgrade,路基,zh
+pavement,路面,zh
+asphalt pavement,沥青路面,zh
+ballast,道砟,zh
+ballastless track,无砟轨道,zh
+sleeper,轨枕,zh
+embankment,路堤,zh
+cut slope,路堑边坡,zh
 reinforced concrete,钢筋混凝土,zh
 prestressed concrete,预应力混凝土,zh
+post-tensioned,后张法预应力,zh
+pre-tensioned,先张法预应力,zh
 ultra-high performance concrete,超高性能混凝土（UHPC）,zh
+high-strength concrete,高强混凝土,zh
 fiber reinforced concrete,纤维增强混凝土,zh
+self-compacting concrete,自密实混凝土,zh
+recycled aggregate concrete,再生骨料混凝土,zh
+geopolymer concrete,地聚合物混凝土,zh
+cementitious material,胶凝材料,zh
+hydration,水化反应,zh
+shrinkage,收缩,zh
+drying shrinkage,干燥收缩,zh
+autogenous shrinkage,自收缩,zh
+thermal cracking,温度裂缝,zh
+carbonation,碳化,zh
+chloride ingress,氯离子侵蚀,zh
+corrosion,锈蚀,zh
 steel reinforcement,钢筋,zh
 rebar,钢筋,zh
 stirrup,箍筋,zh
 longitudinal reinforcement,纵筋,zh
+transverse reinforcement,横向钢筋,zh
+reinforcement ratio,配筋率,zh
 cover thickness,保护层厚度,zh
 anchorage length,锚固长度,zh
+lap splice,搭接接头,zh
 bond-slip,粘结滑移,zh
-compressive strength,抗压强度,zh
-tensile strength,抗拉强度,zh
+bond strength,粘结强度,zh
 flexural strength,抗弯强度,zh
+flexural capacity,抗弯承载力,zh
+shear capacity,抗剪承载力,zh
+punching shear,冲切破坏,zh
+axial compression,轴心受压,zh
+eccentric compression,偏心受压,zh
 bending moment,弯矩,zh
 shear force,剪力,zh
 axial force,轴力,zh
+torque moment,扭矩,zh
 torsion,扭转,zh
 deflection,挠度,zh
 drift ratio,层间位移角,zh
 interstory drift,层间位移,zh
 buckling,屈曲失稳,zh
 local buckling,局部屈曲,zh
+global buckling,整体屈曲,zh
 lateral-torsional buckling,弯扭屈曲,zh
+slenderness ratio,长细比,zh
 stiffness,刚度,zh
+initial stiffness,初始刚度,zh
+secant stiffness,割线刚度,zh
+stiffness degradation,刚度退化,zh
+strength degradation,强度退化,zh
 ductility,延性,zh
+ductility factor,延性系数,zh
 energy dissipation,耗能,zh
 hysteretic behavior,滞回性能,zh
+hysteresis loop,滞回曲线,zh
+skeleton curve,骨架曲线,zh
+pinching effect,捏缩效应,zh
 plastic hinge,塑性铰,zh
 yield strength,屈服强度,zh
 ultimate strength,极限强度,zh
 residual strength,残余强度,zh
 fatigue,疲劳,zh
+fatigue life,疲劳寿命,zh
+S-N curve,S-N 疲劳曲线,zh
+crack width,裂缝宽度,zh
 crack propagation,裂缝扩展,zh
+stress intensity factor,应力强度因子,zh
+fracture energy,断裂能,zh
 fracture mechanics,断裂力学,zh
+damage mechanics,损伤力学,zh
 composite beam,组合梁,zh
+concrete-filled steel tube,钢管混凝土（CFST）,zh
 shear connector,抗剪连接件,zh
+headed stud,栓钉连接件,zh
 bolt connection,螺栓连接,zh
+high-strength bolt,高强螺栓,zh
+welded connection,焊接节点,zh
 weld,焊缝,zh
+beam-column joint,梁柱节点,zh
+shear wall,剪力墙,zh
+coupling beam,连梁,zh
+frame structure,框架结构,zh
 truss,桁架,zh
+space truss,空间网架,zh
 arch bridge,拱桥,zh
 cable-stayed bridge,斜拉桥,zh
 suspension bridge,悬索桥,zh
+girder bridge,梁桥,zh
 box girder,箱梁,zh
+stay cable,斜拉索,zh
+main cable,主缆,zh
+hanger,吊杆,zh
 pier,桥墩,zh
+pile bent,排架墩,zh
 abutment,桥台,zh
+bridge deck,桥面板,zh
+expansion joint,伸缩缝,zh
+seismic bearing,减隔震支座,zh
+elastomeric bearing,板式橡胶支座,zh
+base isolation,基础隔震,zh
+tuned mass damper,调谐质量阻尼器（TMD）,zh
+viscous damper,黏滞阻尼器,zh
+buckling-restrained brace,防屈曲支撑（BRB）,zh
 structural health monitoring,结构健康监测（SHM）,zh
-full waveform inversion,全波形反演,zh
+modal identification,模态识别,zh
+damage detection,损伤识别,zh
+full waveform inversion,全波形反演（FWI）,zh
 waveform inversion,波形反演,zh
 wavefield modeling,波场正演模拟,zh
 forward modeling,正演模拟,zh
+source station,震源站,zh
 receiver station,接收台站（检波器测点）,zh
 geophone,检波器,zh
+accelerometer,加速度计,zh
 seismic record,地震记录,zh
 seismogram,地震波记录,zh
 seismic wave,地震波,zh
 ground motion,地震动,zh
 peak ground acceleration,峰值地面加速度（PGA）,zh
+peak ground velocity,峰值地面速度（PGV）,zh
+spectral acceleration,谱加速度,zh
 response spectrum,反应谱,zh
+design spectrum,设计反应谱,zh
 time history analysis,时程分析,zh
+nonlinear time history analysis,非线性动力时程分析,zh
+pushover analysis,静力弹塑性分析（Pushover）,zh
+fragility curve,易损性曲线,zh
+seismic hazard,地震危险性,zh
 modal analysis,模态分析,zh
 natural frequency,自振频率,zh
+fundamental period,基本自振周期,zh
 damping ratio,阻尼比,zh
 Rayleigh damping,瑞利阻尼,zh
 P-wave,P波（纵波）,zh
@@ -196,40 +399,107 @@ body wave,体波,zh
 reflected wave,反射波,zh
 refracted wave,折射波,zh
 diffracted wave,绕射波,zh
+scattered wave,散射波,zh
+incident wave,入射波,zh
 dispersion,频散,zh
 attenuation,衰减,zh
+quality factor,品质因子（Q值）,zh
 impedance,波阻抗,zh
+viscoelastic wave,黏弹性波,zh
 perfectly matched layer,完美匹配层（PML）,zh
 absorbing boundary,吸收边界,zh
-finite element method,有限元法,zh
-finite difference method,有限差分法,zh
-discrete element method,离散元法,zh
-boundary element method,边界元法,zh
+finite element method,有限元法（FEM）,zh
+extended finite element method,扩展有限元法（XFEM）,zh
+finite difference method,有限差分法（FDM）,zh
+discrete element method,离散元法（DEM）,zh
+boundary element method,边界元法（BEM）,zh
+material point method,物质点法（MPM）,zh
+smoothed particle hydrodynamics,光滑粒子流体动力学（SPH）,zh
+coupled Eulerian-Lagrangian,耦合欧拉-拉格朗日法（CEL）,zh
 mesh generation,网格划分,zh
+mesh refinement,网格加密,zh
+mesh sensitivity,网格敏感性,zh
 discretization,离散化,zh
 shape function,形函数,zh
+quadrilateral element,四边形单元,zh
+hexahedral element,六面体单元,zh
+tetrahedral element,四面体单元,zh
+interface element,界面接触单元,zh
+constitutive integration,本构积分,zh
 convergence,收敛性,zh
 boundary condition,边界条件,zh
 initial condition,初始条件,zh
+geostatic equilibrium,地应力平衡,zh
 parametric study,参数分析,zh
 sensitivity analysis,敏感性分析,zh
 numerical simulation,数值模拟,zh
+validation,验证,zh
+calibration,标定（参数率定）,zh
 field test,现场试验,zh
 in-situ test,原位试验,zh
 model test,模型试验,zh
 centrifuge test,离心机模型试验,zh
 shaking table test,振动台试验,zh
+pseudo-static test,拟静力试验,zh
+hybrid simulation,混合试验,zh
 strain gauge,应变片,zh
+fiber Bragg grating,光纤布拉格光栅（FBG）,zh
+distributed optical fiber,分布式光纤传感（DFOS）,zh
+digital image correlation,数字图像相关法（DIC）,zh
 inclinometer,测斜仪,zh
 extensometer,伸长计（位移计）,zh
+LVDT,线性可变差动变压器（LVDT）,zh
+load cell,荷载传感器,zh
 earth pressure cell,土压力盒,zh
 piezometer,孔隙水压力计,zh
+total station,全站仪,zh
+laser scanning,三维激光扫描,zh
 acoustic emission,声发射,zh
+ultrasonic pulse velocity,超声波脉冲波速,zh
 ground penetrating radar,探地雷达（GPR）,zh
+electrical resistivity tomography,高密度电阻率法（ERT）,zh
 non-destructive testing,无损检测,zh
 back analysis,反分析,zh
 inverse problem,反问题,zh
 objective function,目标函数,zh
 misfit function,误差泛函,zh
 gradient descent,梯度下降法,zh
+adjoint state method,伴随状态法,zh
 regularization,正则化,zh
+ill-posed problem,病态反问题,zh
+local minimum,局部极小值,zh
+reliability analysis,可靠度分析,zh
+Monte Carlo simulation,蒙特卡洛模拟,zh
+random field,随机场,zh
+spatial variability,空间变异性,zh
+kriging,克里金插值,zh
+probabilistic,概率性的,zh
+deterministic,确定性的,zh
+in addition to,除……之外（还）,zh
+as opposed to,与……相反,zh
+whereas,然而（而）,zh
+thereby,从而（由此）,zh
+consequently,因此（从而）,zh
+nevertheless,然而（尽管如此）,zh
+henceforth,此后,zh
+respectively,分别地,zh
+approximately,约（近似）,zh
+negligible,可忽略不计的,zh
+pronounced,显著的（明显的）,zh
+pronouncedly,显著地,zh
+underestimate,低估,zh
+overestimate,高估,zh
+discrepancy,差异（偏差）,zh
+good agreement,吻合良好,zh
+prior to,在……之前,zh
+subsequent to,在……之后,zh
+account for,解释（占……比例；考虑）,zh
+attributed to,归因于,zh
+governing equation,控制方程,zh
+closed-form solution,解析解（闭合解）,zh
+benchmark,基准算例,zh
+state-of-the-art,当前最先进的,zh
+case study,工程实例分析,zh
+field monitoring,现场监测,zh
+empirical formula,经验公式,zh
+regression analysis,回归分析,zh
