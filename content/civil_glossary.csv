@@ -1,0 +1,59 @@
+source,target,tgt_lng
+mechanized tunneling,机械化掘进（盾构施工）,zh
+tunnel shield,盾构机,zh
+front tunnel shield,盾构机前部,zh
+tunnel face,掌子面,zh
+excavation face,开挖掌子面,zh
+segmental lining,管片衬砌,zh
+tunnel lining,隧道衬砌,zh
+lining,衬砌,zh
+overburden,上覆岩土层,zh
+surrounding rock,围岩,zh
+rock mass,岩体,zh
+grouting,注浆,zh
+tail void grouting,壁后注浆,zh
+earth pressure balance,土压平衡,zh
+slurry shield,泥水盾构,zh
+cutterhead,刀盘,zh
+thrust force,推力,zh
+jacking force,顶推力,zh
+advance rate,掘进速度,zh
+constitutive model,本构模型,zh
+pore water pressure,孔隙水压力,zh
+effective stress,有效应力,zh
+shear strength,抗剪强度,zh
+cohesion,黏聚力,zh
+friction angle,内摩擦角,zh
+unconfined compressive strength,无侧限抗压强度,zh
+Young's modulus,弹性模量,zh
+Poisson's ratio,泊松比,zh
+ground settlement,地层沉降,zh
+surface settlement,地表沉降,zh
+soil-structure interaction,土-结构相互作用,zh
+bearing capacity,承载力,zh
+consolidation,固结,zh
+seepage,渗流,zh
+full waveform inversion,全波形反演,zh
+wavefield modeling,波场正演模拟,zh
+forward modeling,正演模拟,zh
+receiver station,接收台站（检波器测点）,zh
+seismic record,地震记录,zh
+seismogram,地震波记录,zh
+P-wave,P波（纵波）,zh
+S-wave,S波（横波）,zh
+Rayleigh wave,瑞利面波,zh
+perfectly matched layer,完美匹配层（PML）,zh
+finite element method,有限元法,zh
+finite difference method,有限差分法,zh
+boundary condition,边界条件,zh
+discretization,离散化,zh
+shape function,形函数,zh
+dispersion,频散,zh
+attenuation,衰减,zh
+reinforced concrete,钢筋混凝土,zh
+prestressed concrete,预应力混凝土,zh
+bending moment,弯矩,zh
+shear force,剪力,zh
+axial force,轴力,zh
+buckling,屈曲失稳,zh
+ductility,延性,zh

@@ -115,9 +115,10 @@
   }
 
   const ACADEMIC_SYSTEM_PROMPT =
-    "你是学术论文翻译专家。将英文准确流畅地译为学术中文，杜绝直译腔：" +
-    "遇栏尾/页尾未完长句自然衔接上下文，勿擅自补句号；" +
-    "原样保留 {v0} 等公式占位符、变量与引用编号，勿输出任何 HTML/XML 标签。";
+    "你是土木工程与岩土力学学术论文翻译专家。请将英文准确流畅地译为符合中文土木工程规范的学术中文，杜绝直译腔：" +
+    "准确使用专业术语（如盾构机、掌子面、围岩、衬砌、本构模型、检波器、全波形反演等）；" +
+    "遇栏尾或页尾未完长句自然衔接语义，勿擅自补句号；" +
+    "原样保留任何公式或样式占位符，切勿自行添加不存在的占位符或 HTML/XML 标签。";
 
   const state = {
     pluginID: null,
@@ -137,8 +138,24 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.4.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.3.5.py");
     const url = state.rootURI + "content/pdf_runner.py";
+    let src = "";
+    try {
+      src = Zotero.File.getContentsFromURL(url);
+    } catch {
+      const resp = await fetch(url);
+      src = await resp.text();
+    }
+    await IOUtils.writeUTF8(destPath, src);
+    return destPath;
+  }
+
+  async function ensureCivilGlossaryFile() {
+    const cacheDir = getZbtCacheDir();
+    await IOUtils.makeDirectory(cacheDir);
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.3.5.csv");
+    const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {
       src = Zotero.File.getContentsFromURL(url);
@@ -210,7 +227,7 @@
     throw new Error("未找到 pdf2zh-next 的 Python 运行环境，请确认已正确安装 pdf2zh_next。");
   }
 
-  function buildCliArgs(inputPath, outDir, forceRetranslate = false) {
+  function buildCliArgs(inputPath, outDir, forceRetranslate = false, glossaryPath = null) {
     const engine = String(getPref("engine", "bing") || "bing").trim();
     const langIn = String(getPref("langIn", "en") || "en").trim();
     const langOut = String(getPref("langOut", "zh") || "zh").trim();
@@ -278,6 +295,9 @@
 
     if (isLlm) {
       args.push("--custom-system-prompt", sysPrompt);
+    }
+    if (glossaryPath && /^zh/i.test(langOut)) {
+      args.push("--glossaries", glossaryPath);
     }
     args.push(
       "--qps",
@@ -355,7 +375,11 @@
     await IOUtils.makeDirectory(tempOutDir);
 
     try {
-      const { args, engine } = buildCliArgs(inputPath, tempOutDir, forceRetranslate);
+      let glossaryPath = null;
+      try {
+        glossaryPath = await ensureCivilGlossaryFile();
+      } catch {}
+      const { args, engine } = buildCliArgs(inputPath, tempOutDir, forceRetranslate, glossaryPath);
       let launchArgs = args;
       try {
         const pyPath = await resolvePythonPath(exePath);

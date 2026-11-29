@@ -70,8 +70,8 @@ def _patch_ollama_and_cot() -> None:
             if msgs is None and len(args) > 1:
                 msgs = args[1]
             prompt_chars = _calc_prompt_chars(msgs)
-            opts["num_predict"] = min(max(384, int(prompt_chars * 1.4)), 1280)
-            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 2048)
+            opts["num_predict"] = min(max(256, int(prompt_chars * 1.2)), 1024)
+            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 1536)
             opts["repeat_penalty"] = max(float(opts.get("repeat_penalty") or 0), 1.15)
             if opts.get("temperature") in (None, 0, 0.0):
                 opts["temperature"] = 0.15
@@ -134,7 +134,8 @@ def _patch_ollama_and_cot() -> None:
                 {
                     "role": "user",
                     "content": (
-                        f"Translate into fluent {self.lang_out}; keep {{v0}} placeholders intact; "
+                        f"Translate into fluent civil engineering academic {self.lang_out}; "
+                        f"preserve any existing placeholder tokens unchanged; "
                         f"output translation only:\n\n{text}"
                     ),
                 }
@@ -145,6 +146,11 @@ def _patch_ollama_and_cot() -> None:
             if not s:
                 return text
             if re.match(r"^(?:https?://|doi:\s*|E-?mail:|©\s*\d{4})", s, re.I) and len(s) < 160:
+                return text
+            if len(s) < 480 and (
+                re.match(r"^[A-Z][a-zA-Z\-]+,\s+[A-Z]\..*\(\d{4}\)\.", s)
+                or re.match(r"^\[\d+\]\s+[A-Z].*(?:19|20)\d{2}", s)
+            ):
                 return text
             prose_only = re.sub(r"\{v\d+\}|[\d\s\.,;:()\[\]\-+=/*%<>'\"]+", "", s)
             if len(prose_only) < 6:
