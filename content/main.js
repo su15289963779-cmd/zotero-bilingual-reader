@@ -587,15 +587,29 @@
 
     if (state.inFlight.has(key)) {
       const existingEntry = state.inFlight.get(key);
-      if (onProgress) existingEntry.listeners.add(onProgress);
+      if (onProgress) {
+        existingEntry.listeners.add(onProgress);
+        if (existingEntry.lastPct !== null || existingEntry.lastMsg) {
+          try {
+            onProgress(existingEntry.lastPct, existingEntry.lastMsg);
+          } catch {}
+        }
+      }
       return existingEntry.promise;
     }
 
-    const listeners = progressListeners;
+    const entry = {
+      promise: null,
+      listeners: progressListeners,
+      lastPct: 5,
+      lastMsg: "正在启动翻译引擎...",
+    };
     const notify = (pct, text) => {
-      for (const fn of listeners) {
+      if (pct !== null && pct !== undefined) entry.lastPct = pct;
+      if (text) entry.lastMsg = text;
+      for (const fn of entry.listeners) {
         try {
-          fn(pct, text);
+          fn(entry.lastPct, entry.lastMsg);
         } catch {}
       }
     };
@@ -608,7 +622,8 @@
       return await runTranslation(sourceItem, notify, forceRetranslate);
     })();
 
-    state.inFlight.set(key, { promise, listeners });
+    entry.promise = promise;
+    state.inFlight.set(key, entry);
     promise.finally(() => {
       state.inFlight.delete(key);
     });
@@ -1322,12 +1337,23 @@
             }
           }
 
-          this.updateButtonLabel("翻译中...");
-          this.setOverlayStatus(
-            `正在保留排版翻译文献 (${engineLabel})`,
-            "首次处理或长篇论文需要 10~180 秒，可继续在左侧阅读...",
-            true
-          );
+          const existingInFlight = state.inFlight.get(sourceItem.id);
+          if (existingInFlight) {
+            const pct = existingInFlight.lastPct;
+            this.updateButtonLabel(pct !== null ? `翻译中 ${pct}%` : "翻译中...");
+            this.setOverlayStatus(
+              pct !== null ? `正在翻译排版 (${pct}%)` : "正在翻译排版...",
+              existingInFlight.lastMsg || "正在继续后台翻译...",
+              true
+            );
+          } else {
+            this.updateButtonLabel("翻译中...");
+            this.setOverlayStatus(
+              `正在保留排版翻译文献 (${engineLabel})`,
+              "首次处理或长篇论文需要一定时间，可随时切换标签页，后台不会中断...",
+              true
+            );
+          }
 
           const transItem = await translateItemShared(
             sourceItem,
@@ -1405,7 +1431,13 @@
       closePane() {
         this.paneOpen = false;
         this.applySplitClasses();
-        this.updateButtonLabel(null);
+        const activeEntry = state.inFlight.get(this.reader?.itemID);
+        if (activeEntry) {
+          const pct = activeEntry.lastPct;
+          this.updateButtonLabel(pct !== null ? `翻译中 ${pct}%` : "翻译中...");
+        } else {
+          this.updateButtonLabel(null);
+        }
       },
 
       togglePane() {
@@ -1472,17 +1504,34 @@
 
       append(btn);
 
-      // Auto-open bilingual split view when a cached translation already exists
-      if (getPref("autoOpenSplit", true) && !session.paneOpen) {
-        (async () => {
-          const sourceItem = await Zotero.Items.getAsync(reader.itemID);
-          if (!sourceItem || isTranslationAttachment(sourceItem)) return;
+      // Re-attach to active background translation or auto-open cached translation
+      (async () => {
+        const sourceItem = await Zotero.Items.getAsync(reader.itemID);
+        if (!sourceItem || isTranslationAttachment(sourceItem)) return;
+        const activeEntry = state.inFlight.get(sourceItem.id);
+        if (activeEntry) {
+          if (getPref("autoOpenSplit", true) && !session.paneOpen) {
+            await session.openAndTranslate(false);
+          } else {
+            const onLive = (pct) => {
+              session.updateButtonLabel(pct !== null ? `翻译中 ${pct}%` : "翻译中...");
+            };
+            activeEntry.listeners.add(onLive);
+            onLive(activeEntry.lastPct);
+            activeEntry.promise.finally(() => {
+              activeEntry.listeners.delete(onLive);
+              if (!session.paneOpen) session.updateButtonLabel(null);
+            });
+          }
+          return;
+        }
+        if (getPref("autoOpenSplit", true) && !session.paneOpen) {
           const hasCache = Boolean(await findTranslatedAttachment(sourceItem));
           if (hasCache && !session.paneOpen) {
             await session.openAndTranslate(false);
           }
-        })().catch((e) => Zotero.logError(e));
-      }
+        }
+      })().catch((e) => Zotero.logError(e));
     } catch (err) {
       Zotero.logError(err);
     }
