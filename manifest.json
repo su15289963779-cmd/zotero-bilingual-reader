@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "双语对照阅读器 (Bilingual Reader)",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "在 Zotero 内一键保留排版翻译学术 PDF（BabelDOC / pdf2zh_next），支持左右/上下双语对照阅读与双向同步滚动。",
   "author": "su15289963779-cmd",
   "homepage_url": "https://github.com/su15289963779-cmd/zotero-bilingual-reader",

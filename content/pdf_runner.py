@@ -59,7 +59,7 @@ def _patch_ollama_and_cot() -> None:
         orig_chat = ollama.Client.chat
 
         def _safe_init(self, host: str | None = None, **kwargs):
-            kwargs.setdefault("timeout", 60.0)
+            kwargs.setdefault("timeout", 120.0)
             if _is_private_or_local_host(host):
                 kwargs.setdefault("trust_env", False)
             return orig_init(self, host=host, **kwargs)
@@ -70,8 +70,8 @@ def _patch_ollama_and_cot() -> None:
             if msgs is None and len(args) > 1:
                 msgs = args[1]
             prompt_chars = _calc_prompt_chars(msgs)
-            opts["num_predict"] = min(max(220, int(prompt_chars * 1.1)), 900)
-            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 1536)
+            opts["num_predict"] = min(max(384, int(prompt_chars * 1.2)), 1536)
+            opts["num_ctx"] = max(int(opts.get("num_ctx") or 0), 3072)
             opts["repeat_penalty"] = max(float(opts.get("repeat_penalty") or 0), 1.15)
             if opts.get("temperature") in (None, 0, 0.0):
                 opts["temperature"] = 0.15
@@ -172,6 +172,13 @@ def _patch_ollama_and_cot() -> None:
                     return text
             return text
 
+        def _extract_source_from_llm_prompt(prompt_text: str) -> str:
+            for marker in ("Now translate the following text:", "\n\nInput:\n\n"):
+                idx = prompt_text.rfind(marker)
+                if idx != -1:
+                    return prompt_text[idx + len(marker) :].strip()
+            return prompt_text
+
         def _safe_ollama_do_llm(self, text, rate_limit_params: dict = None):
             if text is None:
                 return None
@@ -181,8 +188,8 @@ def _patch_ollama_and_cot() -> None:
                 except Exception:
                     if attempt == 0:
                         continue
-                    return text
-            return text
+                    return _extract_source_from_llm_prompt(text)
+            return _extract_source_from_llm_prompt(text)
 
         OllamaTranslator.prompt = _compact_prompt
         OllamaTranslator.do_translate = _smart_ollama_do_translate

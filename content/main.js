@@ -141,7 +141,7 @@
   async function ensurePdfRunnerScript() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.3.py");
+    const destPath = PathUtils.join(cacheDir, "pdf_runner-1.4.4.py");
     const url = state.rootURI + "content/pdf_runner.py";
     let src = "";
     try {
@@ -157,7 +157,7 @@
   async function ensureCivilGlossaryFile() {
     const cacheDir = getZbtCacheDir();
     await IOUtils.makeDirectory(cacheDir);
-    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.4.2.csv");
+    const destPath = PathUtils.join(cacheDir, "civil_glossary-1.4.4.csv");
     const url = state.rootURI + "content/civil_glossary.csv";
     let src = "";
     try {
